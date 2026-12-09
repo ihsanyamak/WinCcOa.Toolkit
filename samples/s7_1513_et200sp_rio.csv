@@ -1,0 +1,11 @@
+Station;Slot;ModuleType;Channel;TagName;PlcAddress;DataType;Unit;AlarmLL;AlarmL;AlarmH;AlarmHH;AlarmOnTrue;Archive;Comment
+RIO_01;1;DI_16x24VDC;0;I_Pump01_RunFb;%I0.0;Bool;;;;;;0;1;Pump 01 Contactor Feedback
+RIO_01;1;DI_16x24VDC;1;I_Pump01_Trip;%I0.1;Bool;;;;;;1;1;Pump 01 Thermal Overload Trip
+RIO_01;1;DI_16x24VDC;2;I_EStop_LineA;%I0.2;Bool;;;;;;1;1;Line A Emergency Stop Active
+RIO_01;2;DQ_16x24VDC;0;Q_Pump01_Cmd;%Q0.0;Bool;;;;;;0;1;Pump 01 Start/Stop Command
+RIO_01;2;DQ_16x24VDC;1;Q_Valve01_Open;%Q0.1;Bool;;;;;;0;1;Inlet Valve 01 Open Solenoid
+RIO_01;3;AI_8xI;0;AI_Tank01_Level;%IW64;Real;%;10;20;85;95;0;1;Tank 01 Level Transmitter
+RIO_01;3;AI_8xI;1;AI_Line01_Press;%IW66;Real;bar;0.5;1.2;6.5;8.0;0;1;Header Discharge Pressure
+RIO_02;1;DI_16x24VDC;0;I_Fan02_RunFb;%I10.0;Bool;;;;;;0;1;Exhaust Fan 02 Running Feedback
+RIO_02;2;DQ_16x24VDC;0;Q_Fan02_Cmd;%Q10.0;Bool;;;;;;0;1;Exhaust Fan 02 Drive Command
+RIO_02;3;AQ_4xUI;0;AQ_Fan02_SpeedSp;%QW80;Real;Hz;;;48;52;0;1;Exhaust Fan 02 Speed Setpoint

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>WinCcOa.Toolkit</RootNamespace>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);1591</NoWarn>
+    <Description>Zero-dependency .NET 8/10 SDK &amp; CLI for SIMATIC WinCC OA mass engineering: converts Siemens TIA Portal S7-1500 / PROFINET ET 200SP RIO tag tables, SCL .db blocks, and I/O lists into ASCII Manager V4 (.dpl) imports (DPT, DP, S7Plus/OPC UA _address, _alert_hdl, _archive, _common), CTRL provisioning scripts, .dpl validation, and ET 200SP I/O monitoring/control XML panels.</Description>
+  </PropertyGroup>
+</Project>
