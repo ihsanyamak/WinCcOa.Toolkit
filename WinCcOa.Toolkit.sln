@@ -9,6 +9,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WinCcOa.Cli", "src\WinCcOa.
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WinCcOa.Toolkit.Tests", "tests\WinCcOa.Toolkit.Tests\WinCcOa.Toolkit.Tests.csproj", "{1A33FE9C-1A6E-439E-9517-486E85ACC4BE}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{827E0CD3-B72D-47B6-A68D-7590B98EB39B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WinCcOa.App", "src\WinCcOa.App\WinCcOa.App.csproj", "{80BCF905-0C22-4884-920D-F2E452446622}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -55,8 +59,23 @@ Global
 		{1A33FE9C-1A6E-439E-9517-486E85ACC4BE}.Release|x64.Build.0 = Release|Any CPU
 		{1A33FE9C-1A6E-439E-9517-486E85ACC4BE}.Release|x86.ActiveCfg = Release|Any CPU
 		{1A33FE9C-1A6E-439E-9517-486E85ACC4BE}.Release|x86.Build.0 = Release|Any CPU
+		{80BCF905-0C22-4884-920D-F2E452446622}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{80BCF905-0C22-4884-920D-F2E452446622}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{80BCF905-0C22-4884-920D-F2E452446622}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{80BCF905-0C22-4884-920D-F2E452446622}.Debug|x64.Build.0 = Debug|Any CPU
+		{80BCF905-0C22-4884-920D-F2E452446622}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{80BCF905-0C22-4884-920D-F2E452446622}.Debug|x86.Build.0 = Debug|Any CPU
+		{80BCF905-0C22-4884-920D-F2E452446622}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{80BCF905-0C22-4884-920D-F2E452446622}.Release|Any CPU.Build.0 = Release|Any CPU
+		{80BCF905-0C22-4884-920D-F2E452446622}.Release|x64.ActiveCfg = Release|Any CPU
+		{80BCF905-0C22-4884-920D-F2E452446622}.Release|x64.Build.0 = Release|Any CPU
+		{80BCF905-0C22-4884-920D-F2E452446622}.Release|x86.ActiveCfg = Release|Any CPU
+		{80BCF905-0C22-4884-920D-F2E452446622}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{80BCF905-0C22-4884-920D-F2E452446622} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 EndGlobal

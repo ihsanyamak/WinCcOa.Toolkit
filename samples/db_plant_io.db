@@ -1,0 +1,19 @@
+DATA_BLOCK "DB_PlantIO"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   STRUCT
+      Pump01 : Struct
+         RunFb : Bool; // Pump 01 contactor feedback
+         Fault : Bool; // Pump 01 thermal overload fault
+         Cmd { S7_SetPoint := 'True'} : Bool; // Pump 01 start command
+      END_STRUCT;
+      Valve01 : Struct
+         OpenFb : Bool; // Inlet valve 01 open limit switch
+         Cmd : Bool; // Inlet valve 01 open command
+      END_STRUCT;
+      Tank01_Level : Real; // Tank 01 level (%)
+      Header_Pressure : Real; // Discharge header pressure (bar)
+      Fan01_SpeedSet : Real; // Exhaust fan 01 speed setpoint (Hz)
+   END_STRUCT;
+BEGIN
+END_DATA_BLOCK

@@ -1,27 +1,36 @@
 # WinCcOa.Toolkit
 
 [![Build & Test](https://github.com/ihsanyamak/WinCcOa.Toolkit/actions/workflows/ci.yml/badge.svg)](https://github.com/ihsanyamak/WinCcOa.Toolkit/actions/workflows/ci.yml)
+[![Avalonia 12](https://img.shields.io/badge/Avalonia%20UI-12.1-8B44AC)](https://avaloniaui.net/)
 [![.NET 8 / 10](https://img.shields.io/badge/.NET-8.0%20%7C%2010.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-Zero-dependency **.NET 8 / 10** SDK and CLI for **SIMATIC WinCC OA (Open Architecture)** mass engineering — bridging **Siemens TIA Portal S7-1500 (`CPU 1513-1 PN`) & PROFINET `ET 200SP` Remote I/O** lists, Tag Table XMLs, and SCL `.db` blocks into WinCC OA **ASCII Manager V4 (`.dpl`)** imports, **CTRL provisioning scripts (`.ctl`)**, **native ET 200SP I/O diagnostics & control XML panels**, and **field commissioning checklists**.
+**.NET 8 / 10** SDK, **Avalonia 12 desktop application**, and CLI for **SIMATIC WinCC OA (Open Architecture)** mass engineering — converting **Siemens TIA Portal S7-1500 (`CPU 1513-1 PN`) & PROFINET `ET 200SP` Remote I/O** CSV lists, Tag Table XMLs, and SCL `.db` blocks (including nested `STRUCT`s) into WinCC OA **ASCII Manager V4 (`.dpl`)** imports, **CTRL provisioning scripts (`.ctl`)**, **native ET 200SP I/O diagnostics & control XML panels**, and **field FAT/SAT checklists**.
+
+![WinCcOa.Toolkit Desktop Application Preview](docs/app-preview.png)
 
 Companion to [SimaticMl.Toolkit](https://github.com/ihsanyamak/SimaticMl.Toolkit) (Siemens TIA Portal), [PlcOpenXml.Toolkit](https://github.com/ihsanyamak/PlcOpenXml.Toolkit) (CODESYS / Schneider), and [ScadaGraphics.Studio](https://github.com/ihsanyamak/ScadaGraphics.Studio) (Multi-SCADA Vector & WinCC OA Panel Studio).
 
-## Features
+## Projects & Modules
 
-| Module | What It Does |
-| :--- | :--- |
-| `TiaToWinCcOaConverter` | Reads ET 200SP PROFINET RIO CSV lists, TIA Portal Tag Table XML (`<Tagtable>` & SimaticML `SW.Tags.PlcTag`), and SCL `.db` sources; generates standardized DPTs (`DPT_ET200SP_DI`, `DPT_ET200SP_DQ`, `DPT_ET200SP_AI`, `DPT_ET200SP_AQ`, `DPT_RioStation`), DPs, and station PROFINET health alarms. |
-| `DplWriter` | Emits strict **TAB-delimited** WinCC OA ASCII Manager V4 (`.dpl`) files (`WCCOAascii -in`): `TypeName` (`DPEL_*`), `DpName`, `Aliases/Comments` (`_common` EN/TR), `DistributionInfo` (`56`), `PeriphAddrMain` (`16`, **S7Plus** `"S7PLUS"` or **OPC UA** `"OPCUA"`), `AlertValue` (binary `12` & 4-limit analog `13`), and `ArchiveInfo` (`45`/`15` with smoothing). |
-| `DplLinter` | Validates `.dpl` files before import — catching space-instead-of-TAB delimiter bugs (`WCCOAascii Error -14`), undefined DPTs, duplicate DPs, duplicate S7Plus/OPC UA references, missing `_distrib` bindings, inverted analog alarm limits (`LL < L < H < HH`), and invalid OA identifiers. |
-| `CtrlProvisioningGenerator` | Emits a standalone WinCC OA CTRL script (`provision.ctl`) using symbolic WinCC OA constants (`dpTypeCreate`, `dpCreate`, `dpSetWait` for `_distrib`, `_address`, `_alert_hdl`, `_archive`, `_common`) for deployment via `WCCOActrl`. |
-| `RioPanelAndChecklistGenerator` | Emits editable WinCC OA `<panel version="14">` `.xml` diagnostics/control panels per ET 200SP station (`dpConnect` live LEDs/analog readouts, `dpSet` manual DQ toggle buttons, `ChildPanelOnCentral` Trend & Alarm launchers) plus CSV/Markdown I/O commissioning checklists. |
+| Project / Module | Target | What It Does |
+| :--- | :--- | :--- |
+| `src/WinCcOa.Toolkit` | `net8.0;net10.0` (0 NuGet deps) | Core SDK: `TiaToWinCcOaConverter` (ET 200SP CSV round-trip, TIA Tag Table XML / SimaticML, nested-`STRUCT` SCL `.db`), `DplWriter` (strict TAB-delimited V4 `.dpl` for `WCCOAascii -in`), `DplLinter` (`OA-DPL-001..007` + 1-click space-to-TAB fixer for `Error -14`), `CtrlProvisioningGenerator` (`dpTypeCreate`, `dpCreate`, `dpSetWait` for `_distrib`, `_address`, binary & 4-limit analog `_alert_hdl`, `_archive`), and `RioPanelAndChecklistGenerator` (`<panel version="14">` `.xml` using `dpConnectUserData`, `Toggle DQ` / `Set AQ`, and `ChildPanelOnCentral` Trend/Alarm launchers). |
+| `src/WinCcOa.App` | `net10.0` (`Avalonia 12.1`) | Cross-platform desktop workbench with drag-and-drop import (`.csv`, `.xml`, `.db`, `.dpl`), editable I/O & alarm table with live S7Plus/OPC UA reference preview, live generated file viewer, interactive ET 200SP RIO panel threshold simulator, standalone `.dpl` linter with jump-to-line & space-delimiter repair, and copyable `WCCOAascii` / `WCCOActrl` deployment guide. |
+| `src/WinCcOa.Cli` | `net10.0` | Headless CLI (`convert`, `lint`, `inspect`) for batch generation and CI validation before `WCCOAascii -in`. |
+| `tests/WinCcOa.Toolkit.Tests` | `net10.0` (`xUnit`) | Automated tests covering S7Plus/OPC UA `.dpl` generation, all 7 linter rules + `OA-DPL-001` repair, nested SCL `STRUCT` parsing, CSV round-trip, `dpConnectUserData` / `Set AQ` panel XML, analog `_alert_hdl` CTRL ranges, CLI flows, and `MainWindowViewModel`. |
 
-## Quick Start (CLI)
+## Quick Start
 
-Run against the included synthetic **S7-1500 (`CPU 1513-1 PN`) + ET 200SP PROFINET RIO** sample (`samples/s7_1513_et200sp_rio.csv`):
+### Launch Desktop Application
+```bash
+git clone https://github.com/ihsanyamak/WinCcOa.Toolkit.git
+cd WinCcOa.Toolkit
+dotnet run --project src/WinCcOa.App
+```
+The desktop app opens preloaded with `samples/s7_1513_et200sp_rio.csv` (and includes built-in buttons for `samples/tia_tag_table_sample.xml` and `samples/db_plant_io.db`). Drag and drop any `.csv`, `.xml`, `.db`, or `.dpl` file directly onto the window.
 
+### Headless CLI
 ```bash
 # Generate complete WinCC OA bundle using S7Plus symbolic driver
 dotnet run --project src/WinCcOa.Cli -- convert samples/s7_1513_et200sp_rio.csv --driver s7plus --connection _S7Plus_CPU1513 --out ./out-s7plus
@@ -39,7 +48,7 @@ dotnet run --project src/WinCcOa.Cli -- inspect ./out-s7plus/project_import.dpl
 Generated bundle layout:
 - `project_import.dpl` — Tab-delimited V4 ASCII Manager import (`WCCOAascii -in project_import.dpl`)
 - `provision.ctl` — Symbolic CTRL provisioning script (`WCCOActrl provision.ctl`)
-- `panels/RIO_<Station>.xml` — Native editable WinCC OA I/O monitoring & DQ control panel per ET 200SP station
+- `panels/RIO_<Station>.xml` — Editable WinCC OA I/O diagnostics & DQ/AQ control panel per ET 200SP station
 - `commissioning_checklist.csv` & `commissioning_checklist.md` — Field FAT/SAT loop-check sheets
 
 ## Build & Test

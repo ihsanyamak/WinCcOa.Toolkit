@@ -217,9 +217,9 @@ public static class DplWriter
         sb.AppendLine();
     }
 
-    private sealed record AnalogRange(double? Lower, double? Upper, bool IsOk, string AlertClass, string TextEn, string TextTr);
+    internal sealed record AnalogRange(double? Lower, double? Upper, bool IsOk, string AlertClass, string TextEn, string TextTr);
 
-    private static List<AnalogRange> BuildAnalogRanges(AnalogAlertConfig a)
+    internal static List<AnalogRange> BuildAnalogRanges(AnalogAlertConfig a)
     {
         var list = new List<AnalogRange>();
         double? prev = null;

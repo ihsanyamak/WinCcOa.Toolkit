@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using WinCcOa.Toolkit.Dpl;
 using WinCcOa.Toolkit.Model;
 
 namespace WinCcOa.Toolkit.Ctrl;
@@ -159,10 +160,33 @@ public static class CtrlProvisioningGenerator
 
         foreach (var a in analogAlerts)
         {
-            sb.AppendLine($"  dpSetWait(\"{Escape(a.DpePath)}:_alert_hdl.._active\", FALSE);");
-            sb.AppendLine($"  // Analog 4-limit alert thresholds for {a.DpePath}: LL={Fmt(a.LowLow)}, L={Fmt(a.Low)}, H={Fmt(a.High)}, HH={Fmt(a.HighHigh)}");
-            sb.AppendLine($"  dpSetWait(\"{Escape(a.DpePath)}:_alert_hdl.._type\", DPCONFIG_ALERT_NONBINARYSIGNAL,");
-            sb.AppendLine($"            \"{Escape(a.DpePath)}:_alert_hdl.._active\", {(a.Active ? "TRUE" : "FALSE")});");
+            var ranges = DplWriter.BuildAnalogRanges(a);
+            string dpe = Escape(a.DpePath);
+            sb.AppendLine($"  dpSetWait(\"{dpe}:_alert_hdl.._active\", FALSE);");
+            sb.AppendLine($"  // Analog alert ranges for {a.DpePath}: LL={Fmt(a.LowLow)}, L={Fmt(a.Low)}, H={Fmt(a.High)}, HH={Fmt(a.HighHigh)}");
+            sb.AppendLine("  dpSetWait(");
+            sb.AppendLine($"    \"{dpe}:_alert_hdl.._type\", DPCONFIG_ALERT_NONBINARYSIGNAL,");
+
+            for (int idx = 0; idx < ranges.Count; idx++)
+            {
+                var r = ranges[idx];
+                int n = idx + 1;
+                bool isLast = idx == ranges.Count - 1;
+                sb.AppendLine($"    \"{dpe}:_alert_hdl.{n}._type\", DPDETAIL_RANGETYPE_MINMAX,");
+                if (r.Lower.HasValue)
+                    sb.AppendLine($"    \"{dpe}:_alert_hdl.{n}._l_limit\", {r.Lower.Value.ToString(CultureInfo.InvariantCulture)},");
+                if (r.Upper.HasValue)
+                    sb.AppendLine($"    \"{dpe}:_alert_hdl.{n}._u_limit\", {r.Upper.Value.ToString(CultureInfo.InvariantCulture)},");
+                sb.AppendLine($"    \"{dpe}:_alert_hdl.{n}._l_incl\", TRUE,");
+                sb.AppendLine($"    \"{dpe}:_alert_hdl.{n}._u_incl\", FALSE,");
+                sb.AppendLine($"    \"{dpe}:_alert_hdl.{n}._ok_range\", {(r.IsOk ? "TRUE" : "FALSE")},");
+                if (!string.IsNullOrWhiteSpace(r.AlertClass))
+                    sb.AppendLine($"    \"{dpe}:_alert_hdl.{n}._class\", \"{Escape(r.AlertClass)}\",");
+                sb.AppendLine($"    \"{dpe}:_alert_hdl.{n}._text\", \"{Escape(r.TextEn)}\"{(isLast ? ");" : ",")}");
+            }
+
+            if (a.Active)
+                sb.AppendLine($"  dpSetWait(\"{dpe}:_alert_hdl.._active\", TRUE);");
         }
         sb.AppendLine("}");
         sb.AppendLine();

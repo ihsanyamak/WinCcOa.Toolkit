@@ -24,14 +24,18 @@ public static class RioPanelAndChecklistGenerator
 
         var scopeLib = new StringBuilder();
         scopeLib.AppendLine($"// WinCcOa.Toolkit — ET 200SP RIO Diagnostics & Control Panel: {stationName}");
-        scopeLib.AppendLine("void cb_diState(string dpe, bool val, string ledShape)");
+        scopeLib.AppendLine("void cb_diState(anytype userData, string dpe, bool val)");
         scopeLib.AppendLine("{");
+        scopeLib.AppendLine("  string ledShape = (string)userData;");
         scopeLib.AppendLine("  setValue(ledShape, \"backCol\", val ? \"{38,168,76}\" : \"{152,162,173}\");");
         scopeLib.AppendLine("}");
         scopeLib.AppendLine();
-        scopeLib.AppendLine("void cb_aiValue(string dpe, float val, string txtShape, string unit)");
+        scopeLib.AppendLine("void cb_aiValue(anytype userData, string dpe, float val)");
         scopeLib.AppendLine("{");
-        scopeLib.AppendLine("  string formatted = sprintf(\"%.2f %s\", val, unit);");
+        scopeLib.AppendLine("  mapping meta = (mapping)userData;");
+        scopeLib.AppendLine("  string txtShape = (string)meta[\"shape\"];");
+        scopeLib.AppendLine("  string unit = (string)meta[\"unit\"];");
+        scopeLib.AppendLine("  string formatted = unit != \"\" ? sprintf(\"%.2f %s\", val, unit) : sprintf(\"%.2f\", val);");
         scopeLib.AppendLine("  setValue(txtShape, \"text\", formatted);");
         scopeLib.AppendLine("}");
         scopeLib.AppendLine();
@@ -51,11 +55,24 @@ public static class RioPanelAndChecklistGenerator
         scopeLib.AppendLine("  dpGet(cmdDpe, cur);");
         scopeLib.AppendLine("  dpSet(cmdDpe, !cur);");
         scopeLib.AppendLine("}");
+        scopeLib.AppendLine();
+        scopeLib.AppendLine("void setAnalogOutput(string cmdDpe, string label, string unit)");
+        scopeLib.AppendLine("{");
+        scopeLib.AppendLine("  float cur = 0.0;");
+        scopeLib.AppendLine("  dpGet(cmdDpe, cur);");
+        scopeLib.AppendLine("  dyn_float df;");
+        scopeLib.AppendLine("  dyn_string ds;");
+        scopeLib.AppendLine("  string prompt = unit != \"\" ? (label + \" (\" + unit + \")\") : label;");
+        scopeLib.AppendLine("  ChildPanelOnCentralModalReturn(\"vision/MessageInput.pnl\", \"Setpoint: \" + label, makeDynString(\"$1:\" + prompt, \"$2:\" + sprintf(\"%.2f\", cur)), df, ds);");
+        scopeLib.AppendLine("  if (dynlen(ds) > 0 && ds[1] != \"\")");
+        scopeLib.AppendLine("    dpSet(cmdDpe, (float)ds[1]);");
+        scopeLib.AppendLine("}");
 
         var initScript = new StringBuilder();
         initScript.AppendLine("main()");
         initScript.AppendLine("{");
         initScript.AppendLine($"  string st = isDollarDefined(\"$station\") ? getDollarValue(\"$station\") : \"{Escape(stationName)}\";");
+        initScript.AppendLine("  setValue(\"HDR_TITLE\", \"text\", \"ET 200SP RIO Diagnostics & Control — \" + st);");
 
         var shapes = new XElement("shapes");
         int serialId = 1;
@@ -64,7 +81,7 @@ public static class RioPanelAndChecklistGenerator
         shapes.Add(MakeRect($"HDR_BG", serialId++, 0, 0, panelWidth, 52, "{30,37,45}", "{45,55,66}"));
         shapes.Add(MakeText($"HDR_TITLE", serialId++, 16, 16, $"ET 200SP RIO Diagnostics & Control — {stationName}", "{241,244,248}", 14, true));
         shapes.Add(MakeButton($"BTN_ALARMS", serialId++, panelWidth - 150, 12, 134, 28, "Station Alarms",
-            $"main()\n{{\n  openStationAlarms(\"{Escape(stationName)}*\");\n}}"));
+            $"main()\n{{\n  string st = isDollarDefined(\"$station\") ? getDollarValue(\"$station\") : \"{Escape(stationName)}\";\n  openStationAlarms(st + \"*\");\n}}"));
 
         for (int i = 0; i < channels.Count; i++)
         {
@@ -81,20 +98,29 @@ public static class RioPanelAndChecklistGenerator
             if (isAnalog)
             {
                 string valShape = $"VAL_AI_{i}";
+                string unitEsc = Escape(ch.Unit ?? "");
                 shapes.Add(MakeText(valShape, serialId++, 610, y + 7, $"0.00 {ch.Unit ?? ""}".Trim(), "{15,82,140}", 10, true));
-                initScript.AppendLine($"  dpConnect(\"cb_aiValue\", TRUE, \"{Escape(ch.ValueDpe)}\"); // target: {valShape}");
+                initScript.AppendLine($"  dpConnectUserData(\"cb_aiValue\", makeMapping(\"shape\", \"{valShape}\", \"unit\", \"{unitEsc}\"), TRUE, \"{Escape(ch.ValueDpe)}\");");
             }
             else
             {
                 string ledShape = $"LED_IO_{i}";
                 shapes.Add(MakeEllipse(ledShape, serialId++, 625, y + 14, 9, 9, "{152,162,173}", "{34,38,43}"));
-                initScript.AppendLine($"  dpConnect(\"cb_diState\", TRUE, \"{Escape(ch.ValueDpe)}\"); // target: {ledShape}");
+                initScript.AppendLine($"  dpConnectUserData(\"cb_diState\", \"{ledShape}\", TRUE, \"{Escape(ch.ValueDpe)}\");");
             }
 
             if (!string.IsNullOrWhiteSpace(ch.CommandDpe))
             {
-                shapes.Add(MakeButton($"BTN_CMD_{i}", serialId++, 710, y + 3, 92, 24, "Toggle DQ",
-                    $"main()\n{{\n  toggleDigitalOutput(\"{Escape(ch.CommandDpe)}\");\n}}"));
+                if (ch.DpTypeName == "DPT_ET200SP_AQ")
+                {
+                    shapes.Add(MakeButton($"BTN_CMD_{i}", serialId++, 710, y + 3, 92, 24, "Set AQ",
+                        $"main()\n{{\n  setAnalogOutput(\"{Escape(ch.CommandDpe)}\", \"{Escape(ch.TagName)}\", \"{Escape(ch.Unit ?? "")}\");\n}}"));
+                }
+                else
+                {
+                    shapes.Add(MakeButton($"BTN_CMD_{i}", serialId++, 710, y + 3, 92, 24, "Toggle DQ",
+                        $"main()\n{{\n  toggleDigitalOutput(\"{Escape(ch.CommandDpe)}\");\n}}"));
+                }
             }
 
             if (ch.ArchiveEnabled)

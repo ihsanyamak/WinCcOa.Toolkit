@@ -20,5 +20,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\WinCcOa.Toolkit\WinCcOa.Toolkit.csproj" />
     <ProjectReference Include="..\..\src\WinCcOa.Cli\WinCcOa.Cli.csproj" />
+    <ProjectReference Include="..\..\src\WinCcOa.App\WinCcOa.App.csproj" />
   </ItemGroup>
 </Project>

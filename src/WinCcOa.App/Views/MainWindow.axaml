@@ -1,0 +1,511 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:WinCcOa.App.ViewModels"
+        xmlns:dpl="using:WinCcOa.Toolkit.Dpl"
+        xmlns:model="using:WinCcOa.Toolkit.Model"
+        x:Class="WinCcOa.App.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="WinCcOa.Toolkit — SIMATIC WinCC OA Mass Engineering &amp; .dpl Linter"
+        Width="1420" Height="880" MinWidth="1100" MinHeight="660"
+        Background="#0F141B"
+        DragDrop.AllowDrop="True">
+
+  <DockPanel>
+    <!-- Top Toolbar -->
+    <Border DockPanel.Dock="Top" Background="#161D27" BorderBrush="#273244" BorderThickness="0,0,0,1" Padding="10,7">
+      <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
+        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <Button Classes="toolbar" Content="Import (CSV / XML / .db / .dpl)" Click="OnImportFileClick" />
+          <Button Classes="toolbar" Content="Save CSV" Click="OnSaveCsvClick" />
+          <Border Width="1" Background="#2E3B4E" Margin="4,2" />
+          <TextBlock Text="Samples:" VerticalAlignment="Center" Foreground="#94A3B8" FontSize="11.5" />
+          <Button Classes="subtle" Content="ET 200SP CSV" Command="{Binding LoadBuiltInCsvSampleCommand}" />
+          <Button Classes="subtle" Content="TIA XML" Command="{Binding LoadBuiltInXmlSampleCommand}" />
+          <Button Classes="subtle" Content="SCL .db" Command="{Binding LoadBuiltInSclSampleCommand}" />
+          <Button Classes="subtle" Content="New Empty" Command="{Binding NewEmptyProjectCommand}" />
+        </StackPanel>
+
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <Button Classes="toolbar" Content="Lint Generated .dpl" Click="OnLintGeneratedAndJumpClick" />
+          <Button Classes="accent" Content="Export WinCC OA Bundle" Click="OnExportBundleClick" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- Bottom Status Bar -->
+    <Border DockPanel.Dock="Bottom" Background="#131922" BorderBrush="#273244" BorderThickness="0,1,0,0" Padding="12,5">
+      <Grid ColumnDefinitions="*,Auto,Auto">
+        <TextBlock Grid.Column="0" Text="{Binding StatusMessage}" FontSize="11.5" Foreground="#CBD5E1" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        <TextBlock Grid.Column="1" Text="{Binding SummaryCountsText}" FontSize="11" Foreground="#94A3B8" Margin="14,0" VerticalAlignment="Center" />
+        <Border Grid.Column="2" Background="{Binding GeneratedLintBadgeBrush}" CornerRadius="3" Padding="8,2">
+          <TextBlock Text="{Binding GeneratedLintBadgeText}" FontSize="11" FontWeight="SemiBold" Foreground="#FFFFFF" />
+        </Border>
+      </Grid>
+    </Border>
+
+    <!-- Main Layout: Left Project/Driver Panel + Right Tabbed Workspace -->
+    <Grid ColumnDefinitions="260,4,*">
+
+      <!-- LEFT PANE: Project & Driver Configuration -->
+      <Border Grid.Column="0" Background="#131A24" BorderBrush="#243041" BorderThickness="0,0,1,0" Padding="12">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel Spacing="2">
+            <TextBlock Classes="section-title" Text="PROJECT &amp; PLC SETTINGS" Margin="0,0,0,4" />
+            <Border Background="#0D1219" BorderBrush="#243041" BorderThickness="1" CornerRadius="4" Padding="8,6" Margin="0,0,0,8">
+              <TextBlock Text="{Binding SourceBannerText}" FontSize="11" Foreground="#93C5FD" TextWrapping="Wrap" />
+            </Border>
+
+            <TextBlock Classes="field-label" Text="WinCC OA Project Name" />
+            <TextBox Text="{Binding ProjectName}" />
+
+            <TextBlock Classes="field-label" Text="Target PLC Name" />
+            <TextBox Text="{Binding PlcName}" />
+
+            <Border Height="1" Background="#243041" Margin="0,12,0,8" />
+            <TextBlock Classes="section-title" Text="DRIVER &amp; ADDRESSING" Margin="0,0,0,4" />
+
+            <TextBlock Classes="field-label" Text="Communication Driver" />
+            <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding DriverKinds}" SelectedItem="{Binding SelectedDriver}" />
+
+            <Grid ColumnDefinitions="*,10,80" Margin="0,2,0,0">
+              <StackPanel Grid.Column="0">
+                <TextBlock Classes="field-label" Text="Connection DP Name" />
+                <TextBox Text="{Binding ConnectionName}" />
+              </StackPanel>
+              <StackPanel Grid.Column="2">
+                <TextBlock Classes="field-label" Text="Driver #" />
+                <TextBox Text="{Binding DriverNumber}" />
+              </StackPanel>
+            </Grid>
+
+            <TextBlock Classes="field-label" Text="Poll / Subscription Group" />
+            <TextBox Text="{Binding PollOrSubscriptionGroup}" />
+
+            <StackPanel IsVisible="{Binding IsOpcUaSelected}">
+              <TextBlock Classes="field-label" Text="OPC UA Namespace Index (ns=)" />
+              <TextBox Text="{Binding OpcUaNamespaceIndex}" />
+            </StackPanel>
+
+            <TextBlock Classes="field-label" Text="Symbolic DB Prefix (optional)" />
+            <TextBox Text="{Binding SymbolicDbPrefix}" PlaceholderText="e.g. DB_PlantIO" />
+
+            <TextBlock Classes="field-label" Text="Default Archive Class" />
+            <TextBox Text="{Binding DefaultArchiveClass}" />
+
+            <Border Height="1" Background="#243041" Margin="0,14,0,10" />
+            <TextBlock Classes="section-title" Text="QUICK WORKFLOW" Margin="0,0,0,4" />
+            <TextBlock FontSize="11" Foreground="#94A3B8" TextWrapping="Wrap" LineHeight="16"
+                       Text="1. Import CSV, TIA Tag XML, or SCL .db (or drag &amp; drop onto window).&#x0a;2. Edit signals, alarms (LL/L/H/HH), and driver settings.&#x0a;3. Inspect RIO Panel Preview &amp; generated .dpl/.ctl files.&#x0a;4. Export bundle and run WCCOAascii -in project_import.dpl." />
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+
+      <GridSplitter Grid.Column="1" Background="#1D2634" ResizeDirection="Columns" />
+
+      <!-- RIGHT WORKSPACE: 5 Tabs -->
+      <TabControl Grid.Column="2" SelectedIndex="{Binding SelectedTabIndex}" Padding="10">
+
+        <!-- TAB 1: Editable I/O Channels & Alarms -->
+        <TabItem Header="1. I/O Channels &amp; Alarms">
+          <Grid ColumnDefinitions="*,4,340" Margin="0,6,0,0">
+
+            <!-- Channel List -->
+            <Grid Grid.Column="0" RowDefinitions="Auto,Auto,*">
+              <!-- Filter & Action Bar -->
+              <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto" Margin="0,0,0,8">
+                <TextBox Grid.Column="0" PlaceholderText="Filter by tag, PLC address, station, comment..." Text="{Binding SearchQuery}" Margin="0,0,6,0" />
+                <ComboBox Grid.Column="1" Width="115" ItemsSource="{Binding StationFilters}" SelectedItem="{Binding SelectedStationFilter}" Margin="0,0,6,0" />
+                <ComboBox Grid.Column="2" Width="85" ItemsSource="{Binding KindFilters}" SelectedItem="{Binding SelectedKindFilter}" Margin="0,0,6,0" />
+                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="5">
+                  <Button Classes="accent" Content="+ Add" Command="{Binding AddChannelCommand}" />
+                  <Button Classes="subtle" Content="Duplicate" Command="{Binding DuplicateSelectedChannelCommand}" IsEnabled="{Binding HasSelectedChannel}" />
+                  <Button Classes="subtle" Content="Delete" Command="{Binding DeleteSelectedChannelCommand}" IsEnabled="{Binding HasSelectedChannel}" />
+                  <Button Classes="subtle" Content="Archive AI/AQ" Command="{Binding EnableArchiveOnAllAnalogsCommand}" />
+                </StackPanel>
+              </Grid>
+
+              <!-- Table Header -->
+              <Border Grid.Row="1" Background="#161F2C" BorderBrush="#263345" BorderThickness="1,1,1,0" CornerRadius="4,4,0,0" Padding="14,6">
+                <Grid ColumnDefinitions="44,64,72,145,74,*,134,48">
+                  <TextBlock Grid.Column="0" Text="TYPE" Classes="section-title" />
+                  <TextBlock Grid.Column="1" Text="STATION" Classes="section-title" />
+                  <TextBlock Grid.Column="2" Text="SLOT.CH" Classes="section-title" />
+                  <TextBlock Grid.Column="3" Text="TAG NAME" Classes="section-title" Margin="0,0,8,0" />
+                  <TextBlock Grid.Column="4" Text="PLC ADDR" Classes="section-title" Margin="0,0,8,0" />
+                  <TextBlock Grid.Column="5" Text="DESCRIPTION" Classes="section-title" Margin="0,0,10,0" />
+                  <TextBlock Grid.Column="6" Text="ALARMS" Classes="section-title" Margin="0,0,8,0" />
+                  <TextBlock Grid.Column="7" Text="TREND" Classes="section-title" />
+                </Grid>
+              </Border>
+
+              <!-- Channel Rows -->
+              <ListBox Grid.Row="2"
+                       ItemsSource="{Binding FilteredChannels}"
+                       SelectedItem="{Binding SelectedChannel}"
+                       Background="#0D1219"
+                       BorderBrush="#263345"
+                       BorderThickness="1"
+                       CornerRadius="0,0,4,4">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ChannelRowViewModel">
+                    <Grid ColumnDefinitions="44,64,72,145,74,*,134,48" Margin="0,2">
+                      <Border Grid.Column="0" Background="{Binding SignalBadgeBrush}" CornerRadius="3" Padding="6,2" HorizontalAlignment="Left" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding SignalKind}" FontSize="10.5" FontWeight="Bold" Foreground="#FFFFFF" />
+                      </Border>
+                      <TextBlock Grid.Column="1" Text="{Binding StationName}" FontSize="12" Foreground="#CBD5E1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Grid.Column="2" Text="{Binding SlotChannelLabel}" FontSize="11.5" Foreground="#94A3B8" FontFamily="Consolas, monospace" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="3" Text="{Binding TagName}" FontSize="12" FontWeight="SemiBold" Foreground="#F1F5F9" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+                      <TextBlock Grid.Column="4" Text="{Binding PlcAddress}" FontSize="11.5" Foreground="#60A5FA" FontFamily="Consolas, monospace" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+                      <TextBlock Grid.Column="5" Text="{Binding Description}" FontSize="12" Foreground="#CBD5E1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,10,0" />
+                      <TextBlock Grid.Column="6" Text="{Binding AlarmSummary}" FontSize="11" Foreground="#FBBF24" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+                      <TextBlock Grid.Column="7" Text="{Binding ArchiveBadge}" FontSize="11" Foreground="#4ADE80" VerticalAlignment="Center" />
+                    </Grid>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </Grid>
+
+            <GridSplitter Grid.Column="1" Background="#1D2634" ResizeDirection="Columns" />
+
+            <!-- Right Channel Inspector Editor -->
+            <Border Grid.Column="2" Background="#131A24" BorderBrush="#263345" BorderThickness="1" CornerRadius="4" Padding="12">
+              <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel IsEnabled="{Binding HasSelectedChannel}">
+                  <TextBlock Classes="section-title" Text="SELECTED CHANNEL INSPECTOR" Margin="0,0,0,4" />
+
+                  <Grid ColumnDefinitions="*,8,68,8,68">
+                    <StackPanel Grid.Column="0">
+                      <TextBlock Classes="field-label" Text="Station" />
+                      <TextBox Text="{Binding SelectedChannel.StationName}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                      <TextBlock Classes="field-label" Text="Slot" />
+                      <TextBox Text="{Binding SelectedChannel.Slot}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="4">
+                      <TextBlock Classes="field-label" Text="Channel" />
+                      <TextBox Text="{Binding SelectedChannel.Channel}" />
+                    </StackPanel>
+                  </Grid>
+
+                  <Grid ColumnDefinitions="*,8,110">
+                    <StackPanel Grid.Column="0">
+                      <TextBlock Classes="field-label" Text="ET 200SP Module Type" />
+                      <ComboBox HorizontalAlignment="Stretch" IsEditable="True"
+                                ItemsSource="{Binding ModuleTypePresets}"
+                                Text="{Binding SelectedChannel.ModuleType}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                      <TextBlock Classes="field-label" Text="PLC Data Type" />
+                      <ComboBox HorizontalAlignment="Stretch" IsEditable="True"
+                                ItemsSource="{Binding DataTypePresets}"
+                                Text="{Binding SelectedChannel.PlcDataType}" />
+                    </StackPanel>
+                  </Grid>
+
+                  <Grid ColumnDefinitions="*,8,115">
+                    <StackPanel Grid.Column="0">
+                      <TextBlock Classes="field-label" Text="PLC Tag Name" />
+                      <TextBox Text="{Binding SelectedChannel.TagName}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                      <TextBlock Classes="field-label" Text="PLC Address" />
+                      <TextBox Text="{Binding SelectedChannel.PlcAddress}" />
+                    </StackPanel>
+                  </Grid>
+
+                  <TextBlock Classes="field-label" Text="Description / Comment" />
+                  <TextBox Text="{Binding SelectedChannel.Description}" />
+
+                  <TextBlock Classes="field-label" Text="Symbolic Path Override (optional, e.g. Pump01.RunFb)" />
+                  <TextBox Text="{Binding SelectedChannel.SymbolicPathOverride}" PlaceholderText="Leave blank to use Tag Name" />
+
+                  <Border Height="1" Background="#243041" Margin="0,12,0,8" />
+                  <TextBlock Classes="section-title" Text="ALARMS &amp; ARCHIVING" Margin="0,0,0,4" />
+
+                  <CheckBox IsChecked="{Binding SelectedChannel.ArchiveEnabled}" Margin="0,2,0,2">
+                    <TextBlock Text="Archive / Trend Enabled (_archive)" FontSize="12" />
+                  </CheckBox>
+
+                  <StackPanel IsVisible="{Binding SelectedChannel.IsDigital}">
+                    <CheckBox IsChecked="{Binding SelectedChannel.BinaryAlarmOnTrue}" Margin="0,2,0,2">
+                      <TextBlock Text="Trigger Binary Alarm on TRUE (_alert_hdl)" FontSize="12" />
+                    </CheckBox>
+                  </StackPanel>
+
+                  <StackPanel IsVisible="{Binding SelectedChannel.IsAnalog}">
+                    <TextBlock Classes="field-label" Text="Engineering Unit" />
+                    <TextBox Text="{Binding SelectedChannel.Unit}" PlaceholderText="%, bar, °C, Hz..." />
+
+                    <Grid ColumnDefinitions="*,6,*,6,*,6,*" Margin="0,4,0,0">
+                      <StackPanel Grid.Column="0">
+                        <TextBlock Classes="field-label" Text="Alarm LL" />
+                        <TextBox Text="{Binding SelectedChannel.AlarmLLText}" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="2">
+                        <TextBlock Classes="field-label" Text="Warn L" />
+                        <TextBox Text="{Binding SelectedChannel.AlarmLText}" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="4">
+                        <TextBlock Classes="field-label" Text="Warn H" />
+                        <TextBox Text="{Binding SelectedChannel.AlarmHText}" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="6">
+                        <TextBlock Classes="field-label" Text="Alarm HH" />
+                        <TextBox Text="{Binding SelectedChannel.AlarmHHText}" />
+                      </StackPanel>
+                    </Grid>
+                  </StackPanel>
+
+                  <Border Height="1" Background="#243041" Margin="0,14,0,8" />
+                  <TextBlock Classes="section-title" Text="LIVE WINCC OA MAPPING PREVIEW" Margin="0,0,0,6" />
+                  <Border Background="#0D1219" BorderBrush="#263345" BorderThickness="1" CornerRadius="4" Padding="9,8">
+                    <StackPanel Spacing="4">
+                      <TextBlock Text="DP Type:" FontSize="10.5" Foreground="#64748B" />
+                      <TextBlock Text="{Binding SelectedChannel.ComputedDpType}" FontSize="11.5" FontFamily="Consolas, monospace" Foreground="#E2E8F0" />
+                      <TextBlock Text="Value DPE:" FontSize="10.5" Foreground="#64748B" Margin="0,4,0,0" />
+                      <TextBlock Text="{Binding SelectedChannel.ComputedValueDpe}" FontSize="11.5" FontFamily="Consolas, monospace" Foreground="#93C5FD" TextWrapping="Wrap" />
+                      <TextBlock Text="Driver Reference:" FontSize="10.5" Foreground="#64748B" Margin="0,4,0,0" />
+                      <TextBlock Text="{Binding SelectedChannel.ComputedDriverReference}" FontSize="11.5" FontFamily="Consolas, monospace" Foreground="#4ADE80" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+              </ScrollViewer>
+            </Border>
+          </Grid>
+        </TabItem>
+
+        <!-- TAB 2: Generated Output Files Preview -->
+        <TabItem Header="2. Generated Files">
+          <Grid RowDefinitions="Auto,*" Margin="0,6,0,0">
+            <Grid Grid.Row="0" ColumnDefinitions="340,*,Auto" Margin="0,0,0,8">
+              <ComboBox Grid.Column="0" HorizontalAlignment="Stretch"
+                        ItemsSource="{Binding GeneratedArtifacts}"
+                        SelectedItem="{Binding SelectedArtifact}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:GeneratedArtifactItem">
+                    <TextBlock Text="{Binding Label}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <TextBlock Grid.Column="1" Text="{Binding GeneratedPreviewStats}" FontSize="11.5" Foreground="#94A3B8" VerticalAlignment="Center" Margin="12,0" />
+              <Button Grid.Column="2" Classes="toolbar" Content="Copy File Content" Click="OnCopyGeneratedClick" />
+            </Grid>
+
+            <TextBox Grid.Row="1"
+                     Text="{Binding GeneratedPreviewText}"
+                     IsReadOnly="True"
+                     AcceptsReturn="True"
+                     FontFamily="Consolas, Cascadia Mono, monospace"
+                     FontSize="12"
+                     Background="#0B1017"
+                     Foreground="#E2E8F0"
+                     TextWrapping="NoWrap" />
+          </Grid>
+        </TabItem>
+
+        <!-- TAB 3: Interactive RIO Panel Preview -->
+        <TabItem Header="3. RIO Panel Preview">
+          <Grid RowDefinitions="Auto,*,Auto" Margin="0,6,0,0">
+            <!-- Header bar simulating the generated WinCC OA panel banner -->
+            <Border Grid.Row="0" Background="#1E252D" BorderBrush="#334155" BorderThickness="1" CornerRadius="5,5,0,0" Padding="14,10">
+              <Grid ColumnDefinitions="Auto,160,*,Auto">
+                <TextBlock Grid.Column="0" Text="Station Panel:" VerticalAlignment="Center" Foreground="#94A3B8" FontSize="12" Margin="0,0,8,0" />
+                <ComboBox Grid.Column="1" ItemsSource="{Binding PreviewStations}" SelectedItem="{Binding SelectedPreviewStation}" />
+                <TextBlock Grid.Column="2" Text="{Binding SelectedPreviewStation, StringFormat='ET 200SP RIO Diagnostics &amp; Control — {0}'}"
+                           FontSize="14" FontWeight="SemiBold" Foreground="#F1F5F9" VerticalAlignment="Center" Margin="16,0" />
+                <Button Grid.Column="3" Classes="toolbar" Content="Station Alarms" Command="{Binding TriggerStationAlarmsPreviewCommand}" />
+              </Grid>
+            </Border>
+
+            <!-- Interactive Channels Preview -->
+            <Border Grid.Row="1" Background="#111822" BorderBrush="#334155" BorderThickness="1,0,1,1" Padding="10">
+              <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <ItemsControl ItemsSource="{Binding PreviewRows}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PanelPreviewRowViewModel">
+                      <Border Background="#17202C" BorderBrush="#273447" BorderThickness="1" CornerRadius="4" Padding="10,7" Margin="0,0,0,6">
+                        <Grid ColumnDefinitions="165,80,*,240,92,72">
+                          <TextBlock Grid.Column="0" Text="{Binding SlotChannel}" FontFamily="Consolas, monospace" FontSize="11.5" FontWeight="SemiBold" Foreground="#E2E8F0" VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="1" Text="{Binding PlcAddress}" FontFamily="Consolas, monospace" FontSize="11.5" Foreground="#60A5FA" VerticalAlignment="Center" />
+                          <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="6,0">
+                            <TextBlock Text="{Binding TagAndDescription}" FontSize="12" Foreground="#F1F5F9" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding ValueDpe}" FontFamily="Consolas, monospace" FontSize="10.5" Foreground="#64748B" />
+                          </StackPanel>
+
+                          <!-- Digital LED indicator (clickable to simulate PLC signal) -->
+                          <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" IsVisible="{Binding IsDigital}">
+                            <Button Classes="subtle" Command="{Binding ToggleDigitalCommand}" Padding="6,3">
+                              <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Ellipse Width="12" Height="12" Fill="{Binding LedBrush}" Stroke="#0F172A" StrokeThickness="1" />
+                                <TextBlock Text="{Binding DigitalStateLabel}" FontSize="11" FontWeight="SemiBold" />
+                              </StackPanel>
+                            </Button>
+                          </StackPanel>
+
+                          <!-- Analog slider + live alarm zone badge -->
+                          <Grid Grid.Column="3" ColumnDefinitions="*,Auto" VerticalAlignment="Center" IsVisible="{Binding IsAnalog}">
+                            <Slider Grid.Column="0" Minimum="{Binding SimMin}" Maximum="{Binding SimMax}" Value="{Binding AnalogValue}" Margin="0,0,8,0" />
+                            <Border Grid.Column="1" Background="{Binding AnalogZoneBrush}" CornerRadius="3" Padding="7,3">
+                              <StackPanel>
+                                <TextBlock Text="{Binding FormattedAnalogValue}" FontFamily="Consolas, monospace" FontSize="11" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Right" />
+                                <TextBlock Text="{Binding AnalogZoneLabel}" FontSize="9.5" Foreground="#E2E8F0" HorizontalAlignment="Right" />
+                              </StackPanel>
+                            </Border>
+                          </Grid>
+
+                          <!-- Command button (DQ Toggle or AQ info) -->
+                          <Button Grid.Column="4" Classes="subtle" Content="Toggle DQ" Command="{Binding ToggleDigitalCommand}" IsVisible="{Binding IsDq}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="4" Text="AQ Setpoint" FontSize="10.5" Foreground="#C084FC" IsVisible="{Binding IsAq}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+
+                          <!-- Trend launcher -->
+                          <Button Grid.Column="5" Classes="subtle" Content="Trend" Command="{Binding OpenTrendCommand}" IsVisible="{Binding ArchiveEnabled}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </Border>
+
+            <!-- CTRL Simulation Log Bar -->
+            <Border Grid.Row="2" Background="#0D1219" BorderBrush="#263345" BorderThickness="1" CornerRadius="0,0,5,5" Padding="10,7" Margin="0,6,0,0">
+              <TextBlock Text="{Binding LastSimulatedCtrlAction}" FontFamily="Consolas, monospace" FontSize="11.5" Foreground="#93C5FD" TextWrapping="Wrap" />
+            </Border>
+          </Grid>
+        </TabItem>
+
+        <!-- TAB 4: Standalone .dpl Linter & Inspector -->
+        <TabItem Header="4. .dpl Linter &amp; Inspector">
+          <Grid RowDefinitions="Auto,Auto,*,4,210" Margin="0,6,0,0">
+            <!-- Action Bar -->
+            <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="6" Margin="0,0,0,8">
+              <Button Classes="toolbar" Content="Open .dpl File..." Click="OnOpenDplForLintClick" />
+              <Button Classes="toolbar" Content="Load Generated .dpl" Command="{Binding LoadGeneratedIntoLinterCommand}" />
+              <Button Classes="subtle" Content="Load Broken Sample" Command="{Binding LoadBrokenSampleDplCommand}" />
+              <Button Classes="accent" Content="Run Lint" Command="{Binding RunLinterCommand}" />
+              <Button Classes="toolbar" Content="Fix Space Delimiters (OA-DPL-001)" Command="{Binding FixSpaceDelimitersCommand}" />
+              <Button Classes="subtle" Content="Save .dpl..." Click="OnSaveFixedDplClick" />
+              <Border Background="{Binding LintStatusBrush}" CornerRadius="4" Padding="10,4" Margin="8,0,0,0" VerticalAlignment="Center">
+                <TextBlock Text="{Binding LintStatusText}" FontSize="11.5" FontWeight="SemiBold" Foreground="#FFFFFF" />
+              </Border>
+            </StackPanel>
+
+            <!-- Summary Cards -->
+            <WrapPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,8">
+              <Border Classes="stat-card" Margin="0,0,8,4">
+                <StackPanel>
+                  <TextBlock Text="FORMAT" FontSize="10" Foreground="#64748B" />
+                  <TextBlock Text="{Binding LintFormatVersion}" FontSize="14" FontWeight="Bold" Foreground="#F1F5F9" />
+                </StackPanel>
+              </Border>
+              <Border Classes="stat-card" Margin="0,0,8,4">
+                <StackPanel>
+                  <TextBlock Text="DPTs" FontSize="10" Foreground="#64748B" />
+                  <TextBlock Text="{Binding LintDptCount}" FontSize="14" FontWeight="Bold" Foreground="#93C5FD" />
+                </StackPanel>
+              </Border>
+              <Border Classes="stat-card" Margin="0,0,8,4">
+                <StackPanel>
+                  <TextBlock Text="DPs" FontSize="10" Foreground="#64748B" />
+                  <TextBlock Text="{Binding LintDpCount}" FontSize="14" FontWeight="Bold" Foreground="#93C5FD" />
+                </StackPanel>
+              </Border>
+              <Border Classes="stat-card" Margin="0,0,8,4">
+                <StackPanel>
+                  <TextBlock Text="_distrib" FontSize="10" Foreground="#64748B" />
+                  <TextBlock Text="{Binding LintDistribCount}" FontSize="14" FontWeight="Bold" Foreground="#E2E8F0" />
+                </StackPanel>
+              </Border>
+              <Border Classes="stat-card" Margin="0,0,8,4">
+                <StackPanel>
+                  <TextBlock Text="_address" FontSize="10" Foreground="#64748B" />
+                  <TextBlock Text="{Binding LintAddressCount}" FontSize="14" FontWeight="Bold" Foreground="#4ADE80" />
+                </StackPanel>
+              </Border>
+              <Border Classes="stat-card" Margin="0,0,8,4">
+                <StackPanel>
+                  <TextBlock Text="_alert_hdl" FontSize="10" Foreground="#64748B" />
+                  <TextBlock Text="{Binding LintAlertCount}" FontSize="14" FontWeight="Bold" Foreground="#FBBF24" />
+                </StackPanel>
+              </Border>
+              <Border Classes="stat-card" Margin="0,0,8,4">
+                <StackPanel>
+                  <TextBlock Text="_archive" FontSize="10" Foreground="#64748B" />
+                  <TextBlock Text="{Binding LintArchiveCount}" FontSize="14" FontWeight="Bold" Foreground="#C084FC" />
+                </StackPanel>
+              </Border>
+            </WrapPanel>
+
+            <!-- Editable .dpl Text Editor -->
+            <TextBox x:Name="LinterEditorBox"
+                     Grid.Row="2"
+                     Text="{Binding LinterInputText}"
+                     AcceptsReturn="True"
+                     AcceptsTab="True"
+                     FontFamily="Consolas, Cascadia Mono, monospace"
+                     FontSize="12"
+                     Background="#0B1017"
+                     Foreground="#E2E8F0"
+                     TextWrapping="NoWrap" />
+
+            <GridSplitter Grid.Row="3" Background="#1D2634" ResizeDirection="Rows" />
+
+            <!-- Diagnostics Output -->
+            <Grid Grid.Row="4" RowDefinitions="Auto,*">
+              <TextBlock Grid.Row="0" Classes="section-title" Text="DIAGNOSTICS (CLICK A ROW TO JUMP TO LINE)" Margin="0,4,0,4" />
+              <ListBox Grid.Row="1"
+                       ItemsSource="{Binding LintDiagnostics}"
+                       SelectedItem="{Binding SelectedDiagnostic}"
+                       SelectionChanged="OnDiagnosticSelectionChanged"
+                       Background="#0D1219"
+                       BorderBrush="#263345"
+                       BorderThickness="1"
+                       CornerRadius="4">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="dpl:DplDiagnostic">
+                    <Grid ColumnDefinitions="92,70,66,*">
+                      <TextBlock Grid.Column="0" Text="{Binding Code}" FontFamily="Consolas, monospace" FontWeight="Bold" Foreground="#F87171" />
+                      <TextBlock Grid.Column="1" Text="{Binding Severity}" FontSize="11.5" Foreground="#FBBF24" />
+                      <TextBlock Grid.Column="2" Text="{Binding LineNumber, StringFormat='Line {0}'}" FontFamily="Consolas, monospace" FontSize="11.5" Foreground="#93C5FD" />
+                      <TextBlock Grid.Column="3" Text="{Binding Message}" FontSize="12" Foreground="#E2E8F0" TextWrapping="Wrap" />
+                    </Grid>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </Grid>
+          </Grid>
+        </TabItem>
+
+        <!-- TAB 5: WinCC OA Usage & Deployment Guide -->
+        <TabItem Header="5. WinCC OA Usage Guide">
+          <Grid RowDefinitions="Auto,Auto,*" Margin="0,6,0,0">
+            <Border Grid.Row="0" Background="#141C27" BorderBrush="#263345" BorderThickness="1" CornerRadius="5" Padding="10" Margin="0,0,0,8">
+              <Grid ColumnDefinitions="175,*,Auto" RowDefinitions="Auto,Auto">
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="ASCII Manager Import:" VerticalAlignment="Center" Foreground="#94A3B8" FontSize="12" />
+                <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding WccOaAsciiCommand}" IsReadOnly="True" FontFamily="Consolas, monospace" FontSize="11.5" Margin="6,0" />
+                <Button Grid.Row="0" Grid.Column="2" Classes="subtle" Content="Copy" Click="OnCopyAsciiCmdClick" />
+
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="CTRL Manager Alternative:" VerticalAlignment="Center" Foreground="#94A3B8" FontSize="12" Margin="0,6,0,0" />
+                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding WccOaCtrlCommand}" IsReadOnly="True" FontFamily="Consolas, monospace" FontSize="11.5" Margin="6,6,6,0" />
+                <Button Grid.Row="1" Grid.Column="2" Classes="subtle" Content="Copy" Click="OnCopyCtrlCmdClick" Margin="0,6,0,0" />
+              </Grid>
+            </Border>
+
+            <TextBlock Grid.Row="1" Classes="section-title" Text="STEP-BY-STEP DEPLOYMENT INSTRUCTIONS" Margin="0,0,0,6" />
+            <TextBox Grid.Row="2"
+                     Text="{Binding UsageGuideText}"
+                     IsReadOnly="True"
+                     AcceptsReturn="True"
+                     FontFamily="Consolas, Cascadia Mono, monospace"
+                     FontSize="12"
+                     Background="#0B1017"
+                     Foreground="#CBD5E1"
+                     TextWrapping="Wrap" />
+          </Grid>
+        </TabItem>
+
+      </TabControl>
+    </Grid>
+  </DockPanel>
+</Window>

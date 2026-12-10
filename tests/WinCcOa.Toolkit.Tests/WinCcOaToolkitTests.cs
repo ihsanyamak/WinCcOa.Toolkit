@@ -1,4 +1,5 @@
 using System.Xml.Linq;
+using WinCcOa.App.ViewModels;
 using WinCcOa.Cli;
 using WinCcOa.Toolkit.Ctrl;
 using WinCcOa.Toolkit.Dpl;
@@ -171,6 +172,167 @@ public sealed class WinCcOaToolkitTests
             int lintCode = CliRunner.Run(["lint", Path.Combine(tempOut, "project_import.dpl")], lintOut, lintErr);
             Assert.Equal(0, lintCode);
             Assert.Contains("0 errors", lintOut.ToString());
+        }
+        finally
+        {
+            if (Directory.Exists(tempOut))
+                Directory.Delete(tempOut, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void RioPanelGenerator_UsesDpConnectUserData_AndSeparatesDqToggleFromAqSetpoint()
+    {
+        string csv = File.ReadAllText(Path.Combine(RepoRoot, "samples", "s7_1513_et200sp_rio.csv"));
+        var model = TiaToWinCcOaConverter.ConvertFromEt200SpCsv(csv);
+
+        var rio2Channels = model.RioChannels.Where(c => c.StationName == "RIO_02").ToList();
+        string xml = RioPanelAndChecklistGenerator.GenerateStationPanelXml("RIO_02", rio2Channels);
+
+        Assert.Contains("void cb_diState(anytype userData, string dpe, bool val)", xml);
+        Assert.Contains("void cb_aiValue(anytype userData, string dpe, float val)", xml);
+        Assert.Contains("dpConnectUserData(\"cb_diState\"", xml);
+        Assert.Contains("dpConnectUserData(\"cb_aiValue\", makeMapping(", xml);
+        Assert.Contains("Toggle DQ", xml);
+        Assert.Contains("Set AQ", xml);
+        Assert.Contains("setAnalogOutput(", xml);
+        Assert.DoesNotContain("toggleDigitalOutput(\"RIO_02_AQ_Fan02_SpeedSp", xml);
+    }
+
+    [Fact]
+    public void CtrlProvisioningGenerator_ConfiguresFullAnalogAlertRangesAndLimits()
+    {
+        string csv = File.ReadAllText(Path.Combine(RepoRoot, "samples", "s7_1513_et200sp_rio.csv"));
+        var model = TiaToWinCcOaConverter.ConvertFromEt200SpCsv(csv);
+
+        string ctrl = CtrlProvisioningGenerator.Generate(model);
+
+        Assert.Contains("DPCONFIG_ALERT_NONBINARYSIGNAL", ctrl);
+        Assert.Contains("DPDETAIL_RANGETYPE_MINMAX", ctrl);
+        Assert.Contains("RIO_01_AI_Tank01_Level.Meas.Value:_alert_hdl.1._u_limit\", 10,", ctrl);
+        Assert.Contains("RIO_01_AI_Tank01_Level.Meas.Value:_alert_hdl.3._ok_range\", TRUE,", ctrl);
+        Assert.Contains("RIO_01_AI_Tank01_Level.Meas.Value:_alert_hdl.5._l_limit\", 95,", ctrl);
+        Assert.Contains("dpSetWait(\"RIO_01_AI_Tank01_Level.Meas.Value:_alert_hdl.._active\", TRUE);", ctrl);
+    }
+
+    [Fact]
+    public void SclDataBlock_NestedStructsAndTiaAttributes_ParseAllFieldsWithoutDroppingTrailingVariables()
+    {
+        string scl = File.ReadAllText(Path.Combine(RepoRoot, "samples", "db_plant_io.db"));
+        var channels = TiaToWinCcOaConverter.ParseSclDataBlock(scl, out string dbName);
+
+        Assert.Equal("DB_PlantIO", dbName);
+        Assert.Equal(8, channels.Count);
+        Assert.Contains(channels, c => c.TagName == "Pump01_RunFb" && c.SymbolicPathOverride == "Pump01.RunFb");
+        Assert.Contains(channels, c => c.TagName == "Pump01_Cmd" && c.ModuleType == "DQ");
+        Assert.Contains(channels, c => c.TagName == "Valve01_Cmd" && c.SymbolicPathOverride == "Valve01.Cmd");
+        Assert.Contains(channels, c => c.TagName == "Tank01_Level" && c.ModuleType == "AI");
+        Assert.Contains(channels, c => c.TagName == "Fan01_SpeedSet" && c.ModuleType == "AQ");
+
+        var s7Model = TiaToWinCcOaConverter.ConvertFromSclDataBlock(scl, new TiaConversionOptions { Driver = PlcDriverKind.S7Plus });
+        Assert.Contains(s7Model.Addresses, a => a.Reference.EndsWith(".DB_PlantIO.Pump01.RunFb", StringComparison.Ordinal));
+        Assert.False(DplLinter.ParseAndLint(DplWriter.Write(s7Model)).HasErrors);
+
+        var opcModel = TiaToWinCcOaConverter.ConvertFromSclDataBlock(scl, new TiaConversionOptions { Driver = PlcDriverKind.OpcUa });
+        Assert.Contains(opcModel.Addresses, a => a.Reference.Contains("ns=3;s=\"DB_PlantIO\".\"Pump01\".\"RunFb\"", StringComparison.Ordinal));
+        Assert.False(DplLinter.ParseAndLint(DplWriter.Write(opcModel)).HasErrors);
+    }
+
+    [Fact]
+    public void Et200SpCsv_RoundTripParseExportAndRebuild_PreservesAllFieldsAndQuotedDelimiters()
+    {
+        var input = new List<RioChannelInput>
+        {
+            new("RIO_01", 1, "DI_16x24VDC", 0, "I_Pump_Run", "%I0.0", "Bool", null, null, null, null, null, false, true, "Pump 01; Main Feedback"),
+            new("RIO_01", 3, "AI_8xI", 0, "AI_Temp", "%IW64", "Real", "C", 5.5, 15.0, 80.5, 95.0, false, true, "Boiler \"A\" Temp")
+        };
+
+        string csv = TiaToWinCcOaConverter.ExportToEt200SpCsv(input);
+        var reparsed = TiaToWinCcOaConverter.ParseEt200SpCsv(csv);
+
+        Assert.Equal(2, reparsed.Count);
+        Assert.Equal("Pump 01; Main Feedback", reparsed[0].Description);
+        Assert.Equal("Boiler \"A\" Temp", reparsed[1].Description);
+        Assert.Equal(5.5, reparsed[1].AlarmLL);
+        Assert.Equal(95.0, reparsed[1].AlarmHH);
+
+        var model = TiaToWinCcOaConverter.BuildProjectModel(reparsed);
+        Assert.False(DplLinter.ParseAndLint(DplWriter.Write(model)).HasErrors);
+    }
+
+    [Fact]
+    public void DplLinter_FixSpaceDelimiters_RepairsError14LinesWithoutBreakingQuotedStrings()
+    {
+        const string broken = """
+            # ascii dump of database
+            V 4
+            TypeName
+            DPT_DI.DPT_DI	1#1
+            	Value	23#2
+
+            DpName	TypeName	ID
+            DP_Valid	DPT_DI	1
+            DP_Spaces   DPT_DI   2
+
+            Manager/User	ElementName	TypeName	_distrib.._type	_distrib.._driver
+            ASCII (1)/0   DP_Spaces.Value   DPT_DI   56   \1
+            """;
+
+        var before = DplLinter.ParseAndLint(broken);
+        Assert.Contains(before.Diagnostics, d => d.Code == "OA-DPL-001");
+
+        var (fixedDpl, fixedCount) = DplLinter.FixSpaceDelimiters(broken);
+        Assert.Equal(2, fixedCount);
+        Assert.Contains("ASCII (1)/0\tDP_Spaces.Value\tDPT_DI\t56\t\\1", fixedDpl);
+
+        var after = DplLinter.ParseAndLint(fixedDpl);
+        Assert.DoesNotContain(after.Diagnostics, d => d.Code == "OA-DPL-001");
+        Assert.False(after.HasErrors);
+    }
+
+    [Fact]
+    public void MainWindowViewModel_Workflow_SwitchesDriversEditsChannelsLintsAndExportsBundle()
+    {
+        var vm = new MainWindowViewModel();
+        Assert.Equal(10, vm.AllChannels.Count);
+        Assert.Equal(0, vm.LintErrorCount);
+        Assert.Contains("S7Plus", vm.SummaryCountsText);
+
+        // Switch S7Plus -> OPC UA
+        vm.SelectedDriver = PlcDriverKind.OpcUa;
+        Assert.Equal("_OpcUa_CPU1513", vm.ConnectionName);
+        Assert.All(vm.AllChannels, c => Assert.Contains("ns=3;s=", c.ComputedDriverReference));
+
+        // Add & edit channel
+        vm.AddChannelCommand.Execute(null);
+        Assert.Equal(11, vm.AllChannels.Count);
+        Assert.NotNull(vm.SelectedChannel);
+        vm.SelectedChannel!.TagName = "I_Custom_Sensor";
+        Assert.Contains("I_Custom_Sensor", vm.GeneratedArtifacts.First(a => a.Key == "project_import.dpl").Content);
+
+        // Load SCL sample and verify DB prefix propagation
+        vm.LoadBuiltInSclSampleCommand.Execute(null);
+        Assert.Equal("DB_PlantIO", vm.SymbolicDbPrefix);
+        Assert.Equal(8, vm.AllChannels.Count);
+
+        // Linter broken sample -> fix space delimiters
+        vm.LoadBrokenSampleDplCommand.Execute(null);
+        Assert.True(vm.LintErrorCount > 0);
+        Assert.Contains(vm.LintDiagnostics, d => d.Code == "OA-DPL-001");
+        vm.FixSpaceDelimitersCommand.Execute(null);
+        Assert.DoesNotContain(vm.LintDiagnostics, d => d.Code == "OA-DPL-001");
+
+        // Export bundle to temp folder
+        string tempOut = Path.Combine(Path.GetTempPath(), $"winccoa_app_test_{Guid.NewGuid():N}");
+        try
+        {
+            int count = vm.ExportBundle(tempOut);
+            Assert.True(count >= 5);
+            Assert.True(File.Exists(Path.Combine(tempOut, "project_import.dpl")));
+            Assert.True(File.Exists(Path.Combine(tempOut, "provision.ctl")));
+            Assert.True(File.Exists(Path.Combine(tempOut, "commissioning_checklist.csv")));
+            Assert.True(File.Exists(Path.Combine(tempOut, "commissioning_checklist.md")));
+            Assert.False(DplLinter.ParseAndLint(File.ReadAllText(Path.Combine(tempOut, "project_import.dpl"))).HasErrors);
         }
         finally
         {

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 using WinCcOa.Toolkit.Model;
 
@@ -304,6 +305,97 @@ public static partial class DplLinter
             ArchiveCount: archiveCount);
 
         return new DplLintReport(summary, diagnostics);
+    }
+
+    /// <summary>
+    /// Repairs space-delimited lines (<c>OA-DPL-001</c>, which trigger <c>WCCOAascii Error -14</c>)
+    /// by converting runs of two or more spaces outside quoted strings into TAB characters.
+    /// </summary>
+    public static (string FixedContent, int FixedLineCount) FixSpaceDelimiters(string dplContent)
+    {
+        ArgumentNullException.ThrowIfNull(dplContent);
+
+        string lineEnding = dplContent.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+        string[] lines = dplContent.Replace("\r\n", "\n").Replace("\r", "\n").Split('\n');
+        string section = string.Empty;
+        int fixedCount = 0;
+
+        for (int i = 0; i < lines.Length; i++)
+        {
+            string raw = lines[i];
+            if (string.IsNullOrWhiteSpace(raw))
+                continue;
+
+            string trimmed = raw.Trim();
+            if (trimmed.StartsWith('#') || trimmed.StartsWith("V ", StringComparison.Ordinal))
+                continue;
+
+            if (TryDetectSection(raw, trimmed, out string detected))
+            {
+                section = detected;
+                continue;
+            }
+
+            if (!string.IsNullOrEmpty(section) && !raw.Contains('\t') && MultiSpaceRegex().IsMatch(raw))
+            {
+                string repaired = ReplaceMultiSpacesOutsideQuotesWithTabs(raw);
+                if (!string.Equals(repaired, raw, StringComparison.Ordinal))
+                {
+                    lines[i] = repaired;
+                    fixedCount++;
+                }
+            }
+        }
+
+        return (string.Join(lineEnding, lines), fixedCount);
+    }
+
+    private static bool TryDetectSection(string raw, string trimmed, out string section)
+    {
+        if (trimmed == "TypeName") { section = "TypeName"; return true; }
+        if (raw.StartsWith("DpName\tTypeName", StringComparison.Ordinal)) { section = "DpName"; return true; }
+        if (raw.StartsWith("ElementName\tAlias", StringComparison.Ordinal)) { section = "Common"; return true; }
+        if (raw.StartsWith("Manager/User\tElementName\tTypeName\t_distrib", StringComparison.Ordinal)) { section = "DistributionInfo"; return true; }
+        if (raw.StartsWith("Manager/User\tElementName\tTypeName\t_address", StringComparison.Ordinal)) { section = "PeriphAddrMain"; return true; }
+        if (raw.StartsWith("Manager/User\tElementName\tTypeName\tDetailNr\t_alert_hdl", StringComparison.Ordinal)) { section = "AlertValue"; return true; }
+        if (raw.StartsWith("Manager/User\tElementName\tTypeName\tDetailNr\t_archive", StringComparison.Ordinal)) { section = "ArchiveInfo"; return true; }
+        section = string.Empty;
+        return false;
+    }
+
+    private static string ReplaceMultiSpacesOutsideQuotesWithTabs(string line)
+    {
+        var sb = new StringBuilder(line.Length);
+        bool inQuotes = false;
+        int i = 0;
+        while (i < line.Length)
+        {
+            char c = line[i];
+            if (c == '"' && (i == 0 || line[i - 1] != '\\'))
+            {
+                inQuotes = !inQuotes;
+                sb.Append(c);
+                i++;
+                continue;
+            }
+
+            if (!inQuotes && c == ' ')
+            {
+                int start = i;
+                while (i < line.Length && line[i] == ' ')
+                    i++;
+                int runLen = i - start;
+                if (runLen >= 2)
+                    sb.Append('\t');
+                else
+                    sb.Append(' ');
+                continue;
+            }
+
+            sb.Append(c);
+            i++;
+        }
+        return sb.ToString();
     }
 
     private static string Unquote(string value)

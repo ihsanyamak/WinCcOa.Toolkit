@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Tagtable name="S7_1513_ET200SP_Tags">
+  <Tag type="Bool" addr="%I0.0" remark="Feed Pump 01 Run Feedback">I_Pump01_RunFb</Tag>
+  <Tag type="Bool" addr="%I0.1" remark="Feed Pump 01 Thermal Trip">I_Pump01_Trip</Tag>
+  <Tag type="Bool" addr="%I0.2" remark="Line A Emergency Stop">I_LineA_EStop</Tag>
+  <Tag type="Bool" addr="%Q0.0" remark="Feed Pump 01 Start Command">Q_Pump01_Cmd</Tag>
+  <Tag type="Bool" addr="%Q0.1" remark="Inlet Valve 01 Open Solenoid">Q_Valve01_Open</Tag>
+  <Tag type="Real" addr="%IW64" remark="Buffer Tank 01 Level Transmitter">AI_Tank01_Level</Tag>
+  <Tag type="Real" addr="%IW66" remark="Discharge Header Pressure">AI_Header_Press</Tag>
+  <Tag type="Real" addr="%QW80" remark="Exhaust Fan 01 Speed Setpoint">AQ_Fan01_SpeedSp</Tag>
+</Tagtable>
