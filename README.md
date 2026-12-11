@@ -15,10 +15,10 @@ Companion to [SimaticMl.Toolkit](https://github.com/ihsanyamak/SimaticMl.Toolkit
 
 | Project / Module | Target | What It Does |
 | :--- | :--- | :--- |
-| `src/WinCcOa.Toolkit` | `net8.0;net10.0` (0 NuGet deps) | Core SDK: `TiaToWinCcOaConverter` (ET 200SP CSV round-trip, TIA Tag Table XML / SimaticML, nested-`STRUCT` SCL `.db`), `DplWriter` (strict TAB-delimited V4 `.dpl` for `WCCOAascii -in`), `DplLinter` (`OA-DPL-001..007` + 1-click space-to-TAB fixer for `Error -14`), `CtrlProvisioningGenerator` (`dpTypeCreate`, `dpCreate`, `dpSetWait` for `_distrib`, `_address`, binary & 4-limit analog `_alert_hdl`, `_archive`), and `RioPanelAndChecklistGenerator` (`<panel version="14">` `.xml` using `dpConnectUserData`, `Toggle DQ` / `Set AQ`, and `ChildPanelOnCentral` Trend/Alarm launchers). |
+| `src/WinCcOa.Toolkit` | `net8.0;net10.0` (0 NuGet deps) | Core SDK: `TiaToWinCcOaConverter` (ET 200SP CSV round-trip, TIA Tag Table XML / SimaticML, nested-`STRUCT` SCL `.db`), `DplWriter` (strict TAB-delimited V4 `.dpl` with S7Plus `1001..1015` / OPC UA `750` `_address.._datatype` and `_AlertClass` DP names `warning.`/`alert.`), `DplLinter` (header-driven `OA-DPL-001..009` + 1-click space-to-TAB fixer for `Error -14`), `CtrlProvisioningGenerator` (`dpTypeCreate`, `dpCreate`, `dpSetWait` for `_distrib`, `_address`, binary & 4-limit analog `_alert_hdl`, `_archive`), and `RioPanelAndChecklistGenerator` (`<panel version="14">` `.xml` with GEDI `Geometry`/`X-Radius`/`Y-Radius`, `dpConnectUserData`, `Toggle DQ`/`Set AQ`, and `$trendPanel`/`$alarmPanel` overrides). |
 | `src/WinCcOa.App` | `net10.0` (`Avalonia 12.1`) | Cross-platform desktop workbench with drag-and-drop import (`.csv`, `.xml`, `.db`, `.dpl`), editable I/O & alarm table with live S7Plus/OPC UA reference preview, live generated file viewer, interactive ET 200SP RIO panel threshold simulator, standalone `.dpl` linter with jump-to-line & space-delimiter repair, and copyable `WCCOAascii` / `WCCOActrl` deployment guide. |
 | `src/WinCcOa.Cli` | `net10.0` | Headless CLI (`convert`, `lint`, `inspect`) for batch generation and CI validation before `WCCOAascii -in`. |
-| `tests/WinCcOa.Toolkit.Tests` | `net10.0` (`xUnit`) | Automated tests covering S7Plus/OPC UA `.dpl` generation, all 7 linter rules + `OA-DPL-001` repair, nested SCL `STRUCT` parsing, CSV round-trip, `dpConnectUserData` / `Set AQ` panel XML, analog `_alert_hdl` CTRL ranges, CLI flows, and `MainWindowViewModel`. |
+| `tests/WinCcOa.Toolkit.Tests` | `net10.0` (`xUnit`) | Automated tests covering S7Plus/OPC UA `.dpl` generation with `_address.._datatype` and `_AlertClass` names, all 9 linter rules (`OA-DPL-001..009`) + `OA-DPL-001` repair + reordered headers, nested SCL `STRUCT` parsing, CSV round-trip, GEDI `Geometry`/`dpConnectUserData`/`Set AQ` panel XML, analog `_alert_hdl` CTRL ranges, CLI flows, and `MainWindowViewModel`. |
 
 ## Quick Start
 
@@ -50,6 +50,12 @@ Generated bundle layout:
 - `provision.ctl` — Symbolic CTRL provisioning script (`WCCOActrl provision.ctl`)
 - `panels/RIO_<Station>.xml` — Editable WinCC OA I/O diagnostics & DQ/AQ control panel per ET 200SP station
 - `commissioning_checklist.csv` & `commissioning_checklist.md` — Field FAT/SAT loop-check sheets
+
+## Compatibility & Field Verification Notes
+
+- **Prerequisites in target WinCC OA project:** The driver connection DP (`_S7Plus_CPU1513` / `_OpcUa_CPU1513`), `_AlertClass` DPs (`warning.` / `alert.` — editable in the left panel or options), and archive class (`_ValueArchive_3`) must match your target project before import.
+- **ASCII Manager version alignment:** Because `WCCOAascii` V4 column schemas can vary slightly across WinCC OA versions (`3.18`–`3.20`), export one sample DP via `WCCOAascii -out` on your target server first if you need to match site-specific columns; `provision.ctl` (`WCCOActrl`) is provided as a version-tolerant alternative.
+- **Offline tool scope:** Automated tests validate `.dpl`, `.ctl`, and `<panel version="14">` XML syntax offline against official WinCC OA specifications; live import into a licensed WinCC OA server/GEDI should be verified on a test project before plant deployment.
 
 ## Build & Test
 

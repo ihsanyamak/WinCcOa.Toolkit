@@ -35,7 +35,7 @@ public static class DplWriter
         if (dpts.Count == 0)
             return;
 
-        sb.AppendLine("# Datapoint/DpId");
+        sb.AppendLine("# DatapointType");
         sb.AppendLine("TypeName");
 
         foreach (var dpt in dpts)
@@ -129,7 +129,7 @@ public static class DplWriter
             return;
 
         sb.AppendLine("# PeriphAddrMain");
-        sb.AppendLine("Manager/User\tElementName\tTypeName\t_address.._type\t_address.._reference\t_address.._poll_group\t_address.._connection\t_address.._offset\t_address.._subindex\t_address.._direction\t_address.._internal\t_address.._lowlevel\t_address.._active\t_address.._drv_ident");
+        sb.AppendLine("Manager/User\tElementName\tTypeName\t_address.._type\t_address.._reference\t_address.._poll_group\t_address.._connection\t_address.._offset\t_address.._subindex\t_address.._direction\t_address.._internal\t_address.._lowlevel\t_address.._active\t_address.._drv_ident\t_address.._datatype");
 
         foreach (var addr in addresses)
         {
@@ -137,9 +137,12 @@ public static class DplWriter
             int dir = (int)addr.Direction;
             int lowLevel = addr.LowLevelComparison ? 1 : 0;
             int active = addr.Active ? 1 : 0;
+            int datatype = addr.Datatype > 0
+                ? addr.Datatype
+                : (addr.Driver == PlcDriverKind.OpcUa ? WinCcOaConstants.DatatypeOpcUaDefault : WinCcOaConstants.DatatypeS7PlusDefault);
 
             sb.AppendLine(
-                $"ASCII (1)/0\t{addr.DpePath}\t{addr.TypeName}\t{WinCcOaConstants.DpConfigPeriphAddrMain}\t\"{Escape(addr.Reference)}\"\t\"{Escape(addr.PollOrSubscriptionGroup)}\"\t\"{Escape(addr.ConnectionName)}\"\t0\t0\t{dir}\t0\t{lowLevel}\t{active}\t\"{drvIdent}\"");
+                $"ASCII (1)/0\t{addr.DpePath}\t{addr.TypeName}\t{WinCcOaConstants.DpConfigPeriphAddrMain}\t\"{Escape(addr.Reference)}\"\t\"{Escape(addr.PollOrSubscriptionGroup)}\"\t\"{Escape(addr.ConnectionName)}\"\t0\t0\t{dir}\t0\t{lowLevel}\t{active}\t\"{drvIdent}\"\t{datatype.ToString(CultureInfo.InvariantCulture)}");
         }
         sb.AppendLine();
     }

@@ -125,9 +125,13 @@ public static class CtrlProvisioningGenerator
             sb.AppendLine($"  dpSetWait(");
             sb.AppendLine($"    \"{Escape(addr.DpePath)}:_distrib.._type\", DPCONFIG_DISTRIBUTION_INFO,");
             sb.AppendLine($"    \"{Escape(addr.DpePath)}:_distrib.._driver\", {addr.DriverNumber});");
+            int datatype = addr.Datatype > 0
+                ? addr.Datatype
+                : (addr.Driver == PlcDriverKind.OpcUa ? WinCcOaConstants.DatatypeOpcUaDefault : WinCcOaConstants.DatatypeS7PlusDefault);
             sb.AppendLine($"  dpSetWait(");
             sb.AppendLine($"    \"{Escape(addr.DpePath)}:_address.._type\", DPCONFIG_PERIPH_ADDR_MAIN,");
             sb.AppendLine($"    \"{Escape(addr.DpePath)}:_address.._drv_ident\", \"{drvIdent}\",");
+            sb.AppendLine($"    \"{Escape(addr.DpePath)}:_address.._datatype\", {datatype.ToString(CultureInfo.InvariantCulture)},");
             sb.AppendLine($"    \"{Escape(addr.DpePath)}:_address.._connection\", \"{Escape(addr.ConnectionName)}\",");
             sb.AppendLine($"    \"{Escape(addr.DpePath)}:_address.._reference\", \"{Escape(addr.Reference)}\",");
             sb.AppendLine($"    \"{Escape(addr.DpePath)}:_address.._poll_group\", \"{Escape(addr.PollOrSubscriptionGroup)}\",");

@@ -30,7 +30,14 @@ public sealed class WinCcOaToolkitTests
         var lint = DplLinter.ParseAndLint(dpl);
 
         Assert.False(lint.HasErrors, string.Join(Environment.NewLine, lint.Diagnostics.Select(d => $"{d.Code}: {d.Message}")));
+        Assert.Empty(lint.Diagnostics);
         Assert.Equal("V 4", lint.Summary.FormatVersion);
+        Assert.Contains("_address.._datatype", dpl);
+        Assert.Contains("\t\"S7PLUS\"\t1002", dpl); // Bool transformation
+        Assert.Contains("\t\"S7PLUS\"\t1014", dpl); // Real transformation
+        Assert.Contains("\"warning.\"", dpl);
+        Assert.Contains("\"alert.\"", dpl);
+        Assert.DoesNotContain("_alert_class..", dpl);
         Assert.Equal(5, lint.Summary.DatapointTypes.Count);
         Assert.Equal(12, lint.Summary.Datapoints.Count); // 2 RIO stations + 10 channels
         Assert.Equal(12, lint.Summary.PeripheralAddresses.Count);
@@ -56,6 +63,8 @@ public sealed class WinCcOaToolkitTests
         var lint = DplLinter.ParseAndLint(dpl);
 
         Assert.False(lint.HasErrors);
+        Assert.Empty(lint.Diagnostics);
+        Assert.Contains("\t\"OPCUA\"\t750", dpl);
         Assert.All(lint.Summary.PeripheralAddresses, a =>
         {
             Assert.Equal("OPCUA", a.DriverIdent);
@@ -97,7 +106,38 @@ public sealed class WinCcOaToolkitTests
         Assert.Contains(report.Diagnostics, d => d.Code == "OA-DPL-004"); // duplicate S7PLUS reference
         Assert.Contains(report.Diagnostics, d => d.Code == "OA-DPL-005"); // missing _distrib warning
         Assert.Contains(report.Diagnostics, d => d.Code == "OA-DPL-006"); // inverted analog limits (90 >= 50)
-        Assert.Contains(report.Diagnostics, d => d.Code == "OA-DPL-007"); // invalid leading digit identifier
+        Assert.Contains("OA-DPL-007", report.Diagnostics.Select(d => d.Code)); // invalid leading digit identifier
+        Assert.Contains("OA-DPL-008", report.Diagnostics.Select(d => d.Code)); // missing _address.._datatype warning
+    }
+
+    [Fact]
+    public void DplLinter_CatchesInvalidAlertClassConfigName_AndParsesReorderedHeaders()
+    {
+        const string badClassAndReordered = """
+            # ascii dump of database
+            V 4
+            TypeName
+            DPT_DI.DPT_DI	1#1
+            	Value	23#2
+
+            DpName	TypeName	ID
+            DP_1	DPT_DI	1
+
+            Manager/User	ElementName	TypeName	_distrib.._type	_distrib.._driver
+            ASCII (1)/0	DP_1.Value	DPT_DI	56	\1
+
+            Manager/User	ElementName	TypeName	_address.._drv_ident	_address.._datatype	_address.._reference
+            ASCII (1)/0	DP_1.Value	DPT_DI	"S7PLUS"	1002	"Conn.Tag1"
+
+            Manager/User	ElementName	TypeName	DetailNr	_alert_hdl.._type	_alert_hdl.._class	_alert_hdl.._active
+            ASCII (1)/0	DP_1.Value	DPT_DI	0	12	"_alert_class.._alert"	1
+            """;
+
+        var report = DplLinter.ParseAndLint(badClassAndReordered);
+        Assert.Contains(report.Diagnostics, d => d.Code == "OA-DPL-009");
+        Assert.DoesNotContain(report.Diagnostics, d => d.Code == "OA-DPL-008");
+        Assert.Single(report.Summary.PeripheralAddresses);
+        Assert.Equal("Conn.Tag1", report.Summary.PeripheralAddresses[0].Reference);
     }
 
     [Fact]
@@ -197,6 +237,13 @@ public sealed class WinCcOaToolkitTests
         Assert.Contains("Set AQ", xml);
         Assert.Contains("setAnalogOutput(", xml);
         Assert.DoesNotContain("toggleDigitalOutput(\"RIO_02_AQ_Fan02_SpeedSp", xml);
+        Assert.Contains("name=\"Geometry\">1 0 0 1 0 0</prop>", xml);
+        Assert.Contains("name=\"X-Radius\"", xml);
+        Assert.Contains("name=\"Y-Radius\"", xml);
+        Assert.DoesNotContain("name=\"XRadius\"", xml);
+        Assert.Contains("$trendPanel", xml);
+        Assert.Contains("$alarmPanel", xml);
+        Assert.Contains("name=\"Font\"><prop name=\"en_US.utf8\">", xml.Replace("\r", "").Replace("\n", "").Replace("  ", ""));
     }
 
     [Fact]
@@ -209,6 +256,11 @@ public sealed class WinCcOaToolkitTests
 
         Assert.Contains("DPCONFIG_ALERT_NONBINARYSIGNAL", ctrl);
         Assert.Contains("DPDETAIL_RANGETYPE_MINMAX", ctrl);
+        Assert.Contains(":_address.._datatype\", 1002,", ctrl);
+        Assert.Contains(":_address.._datatype\", 1014,", ctrl);
+        Assert.Contains("\"warning.\"", ctrl);
+        Assert.Contains("\"alert.\"", ctrl);
+        Assert.DoesNotContain("_alert_class..", ctrl);
         Assert.Contains("RIO_01_AI_Tank01_Level.Meas.Value:_alert_hdl.1._u_limit\", 10,", ctrl);
         Assert.Contains("RIO_01_AI_Tank01_Level.Meas.Value:_alert_hdl.3._ok_range\", TRUE,", ctrl);
         Assert.Contains("RIO_01_AI_Tank01_Level.Meas.Value:_alert_hdl.5._l_limit\", 95,", ctrl);

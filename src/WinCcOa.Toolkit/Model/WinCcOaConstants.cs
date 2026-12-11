@@ -40,6 +40,55 @@ public static class WinCcOaConstants
     public const int AlertDetailRangeBinary = 12;
     public const int AlertDetailRangeMinMax = 4;
 
+    // Driver peripheral transformation types (_address.._datatype)
+    // Official WinCC OA S7Plus driver constants (1001..1015) and OPC UA default (750)
+    public const int DatatypeOpcUaDefault = 750;
+    public const int DatatypeS7PlusDefault = 1001;
+    public const int DatatypeS7PlusBool = 1002;
+    public const int DatatypeS7PlusByte = 1003;
+    public const int DatatypeS7PlusWord = 1004;
+    public const int DatatypeS7PlusDWord = 1005;
+    public const int DatatypeS7PlusLWord = 1006;
+    public const int DatatypeS7PlusUSInt = 1007;
+    public const int DatatypeS7PlusUInt = 1008;
+    public const int DatatypeS7PlusUDInt = 1009;
+    public const int DatatypeS7PlusULInt = 1010;
+    public const int DatatypeS7PlusInt = 1011;
+    public const int DatatypeS7PlusDInt = 1012;
+    public const int DatatypeS7PlusLInt = 1013;
+    public const int DatatypeS7PlusReal = 1014;
+    public const int DatatypeS7PlusLReal = 1015;
+
+    // Standard WinCC OA built-in _AlertClass datapoint names (Priority 40 / 60 / 80)
+    public const string DefaultWarningAlertClass = "warning.";
+    public const string DefaultAlarmAlertClass = "alert.";
+    public const string DefaultDangerAlertClass = "danger.";
+
+    public static int ResolveAddressDatatype(PlcDriverKind driver, string? plcDataType)
+    {
+        if (driver == PlcDriverKind.OpcUa)
+            return DatatypeOpcUaDefault;
+
+        return (plcDataType ?? string.Empty).Trim().ToUpperInvariant() switch
+        {
+            "BOOL" => DatatypeS7PlusBool,
+            "BYTE" => DatatypeS7PlusByte,
+            "WORD" => DatatypeS7PlusWord,
+            "DWORD" => DatatypeS7PlusDWord,
+            "LWORD" => DatatypeS7PlusLWord,
+            "USINT" => DatatypeS7PlusUSInt,
+            "UINT" => DatatypeS7PlusUInt,
+            "UDINT" => DatatypeS7PlusUDInt,
+            "ULINT" => DatatypeS7PlusULInt,
+            "SINT" or "INT" => DatatypeS7PlusInt,
+            "DINT" => DatatypeS7PlusDInt,
+            "LINT" => DatatypeS7PlusLInt,
+            "REAL" or "FLOAT" => DatatypeS7PlusReal,
+            "LREAL" or "DOUBLE" => DatatypeS7PlusLReal,
+            _ => DatatypeS7PlusDefault
+        };
+    }
+
     public static string ToCtrlDpelConstant(DpElementType type) => type switch
     {
         DpElementType.Struct => "DPEL_STRUCT",
@@ -138,13 +187,14 @@ public sealed record PeripheralAddressConfig(
     AddressDirection Direction,
     string PollOrSubscriptionGroup = "_S7PlusDefault",
     bool Active = true,
-    bool LowLevelComparison = true);
+    bool LowLevelComparison = true,
+    int Datatype = WinCcOaConstants.DatatypeS7PlusDefault);
 
 public sealed record BinaryAlertConfig(
     string DpePath,
     string TypeName,
     bool AlarmOnTrue,
-    string AlertClass = "_alert_class.._alert",
+    string AlertClass = WinCcOaConstants.DefaultAlarmAlertClass,
     string OkTextEn = "Normal",
     string AlarmTextEn = "Fault",
     string? OkTextTr = null,
@@ -158,8 +208,8 @@ public sealed record AnalogAlertConfig(
     double? Low,
     double? High,
     double? HighHigh,
-    string WarningClass = "_alert_class.._warning",
-    string AlarmClass = "_alert_class.._alert",
+    string WarningClass = WinCcOaConstants.DefaultWarningAlertClass,
+    string AlarmClass = WinCcOaConstants.DefaultAlarmAlertClass,
     bool Active = true);
 
 public sealed record ArchiveConfig(

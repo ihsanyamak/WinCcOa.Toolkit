@@ -40,7 +40,8 @@ public sealed record DplLintReport(
 /// Parses and statically validates SIMATIC WinCC OA ASCII Manager V4 (<c>.dpl</c>) files,
 /// catching space-delimiter bugs (<c>WCCOAascii Error -14</c>), undefined DPT references,
 /// duplicate DPs, duplicate S7Plus/OPC UA references, missing <c>_distrib</c> bindings,
-/// invalid WinCC OA identifiers, and inverted analog alarm thresholds.
+/// inverted analog alarm limits, invalid WinCC OA identifiers, missing <c>_address.._datatype</c>
+/// transformation codes (<c>OA-DPL-008</c>), and misconfigured <c>_alert_class..*</c> class names (<c>OA-DPL-009</c>).
 /// </summary>
 public static partial class DplLinter
 {
@@ -69,10 +70,10 @@ public static partial class DplLinter
         int archiveCount = 0;
         string? formatVersion = null;
 
-        // Track analog alert limits per element to verify ascending bounds
         var analogLimits = new Dictionary<string, List<(int DetailNr, double? Lower, double? Upper, int Line)>>(StringComparer.Ordinal);
 
         string section = string.Empty;
+        var colMap = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         string[] lines = dplContent.Replace("\r\n", "\n").Replace("\r", "\n").Split('\n');
 
         for (int i = 0; i < lines.Length; i++)
@@ -92,40 +93,10 @@ public static partial class DplLinter
                 continue;
             }
 
-            // Section header detection
-            if (trimmed == "TypeName")
+            if (TryDetectSection(raw, trimmed, out string detectedSection, out var detectedMap))
             {
-                section = "TypeName";
-                continue;
-            }
-            if (raw.StartsWith("DpName\tTypeName", StringComparison.Ordinal))
-            {
-                section = "DpName";
-                continue;
-            }
-            if (raw.StartsWith("ElementName\tAlias", StringComparison.Ordinal))
-            {
-                section = "Common";
-                continue;
-            }
-            if (raw.StartsWith("Manager/User\tElementName\tTypeName\t_distrib", StringComparison.Ordinal))
-            {
-                section = "DistributionInfo";
-                continue;
-            }
-            if (raw.StartsWith("Manager/User\tElementName\tTypeName\t_address", StringComparison.Ordinal))
-            {
-                section = "PeriphAddrMain";
-                continue;
-            }
-            if (raw.StartsWith("Manager/User\tElementName\tTypeName\tDetailNr\t_alert_hdl", StringComparison.Ordinal))
-            {
-                section = "AlertValue";
-                continue;
-            }
-            if (raw.StartsWith("Manager/User\tElementName\tTypeName\tDetailNr\t_archive", StringComparison.Ordinal))
-            {
-                section = "ArchiveInfo";
+                section = detectedSection;
+                colMap = detectedMap;
                 continue;
             }
 
@@ -162,11 +133,10 @@ public static partial class DplLinter
                 }
                 case "DpName":
                 {
-                    if (cols.Length < 2)
+                    string dpName = GetCol(cols, colMap, "DpName", 0);
+                    string typeName = GetCol(cols, colMap, "TypeName", 1);
+                    if (string.IsNullOrEmpty(dpName) || string.IsNullOrEmpty(typeName))
                         break;
-
-                    string dpName = cols[0].Trim();
-                    string typeName = cols[1].Trim();
 
                     if (!ValidOaIdentifierRegex().IsMatch(dpName))
                     {
@@ -191,70 +161,93 @@ public static partial class DplLinter
                 }
                 case "DistributionInfo":
                 {
-                    if (cols.Length >= 5)
-                    {
-                        string el = cols[1].Trim();
-                        string drvRaw = cols[4].Trim().TrimStart('\\');
-                        int drvNum = int.TryParse(drvRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) ? n : 1;
-                        distribs.Add((el, drvNum, lineNo));
-                        distribElements.Add(el);
-                    }
+                    string el = GetCol(cols, colMap, "ElementName", 1);
+                    string drvRaw = GetCol(cols, colMap, "_distrib.._driver", 4).TrimStart('\\');
+                    if (string.IsNullOrEmpty(el))
+                        break;
+
+                    int drvNum = int.TryParse(drvRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) ? n : 1;
+                    distribs.Add((el, drvNum, lineNo));
+                    distribElements.Add(el);
                     break;
                 }
                 case "PeriphAddrMain":
                 {
-                    if (cols.Length >= 14)
-                    {
-                        string el = cols[1].Trim();
-                        string reference = Unquote(cols[4]);
-                        string drvIdent = Unquote(cols[13]);
-                        addrs.Add((el, drvIdent, reference, lineNo));
+                    string el = GetCol(cols, colMap, "ElementName", 1);
+                    if (string.IsNullOrEmpty(el))
+                        break;
 
-                        if (!string.IsNullOrWhiteSpace(reference))
+                    string reference = Unquote(GetCol(cols, colMap, "_address.._reference", 4));
+                    string drvIdent = Unquote(GetCol(cols, colMap, "_address.._drv_ident", 13));
+                    addrs.Add((el, drvIdent, reference, lineNo));
+
+                    // OA-DPL-008: Verify _address.._datatype is present and non-zero for S7PLUS / OPCUA drivers
+                    if (drvIdent.Equals("S7PLUS", StringComparison.OrdinalIgnoreCase)
+                        || drvIdent.Equals("OPCUA", StringComparison.OrdinalIgnoreCase))
+                    {
+                        bool hasDatatypeCol = colMap.TryGetValue("_address.._datatype", out int dtIdx) && dtIdx < cols.Length;
+                        int dtVal = hasDatatypeCol ? ParseInt(cols[dtIdx]) : 0;
+                        if (!hasDatatypeCol || dtVal <= 0)
                         {
-                            string key = $"{drvIdent}:{reference}";
-                            if (seenRefs.TryGetValue(key, out var existing))
-                            {
-                                diagnostics.Add(new DplDiagnostic("OA-DPL-004", DplDiagnosticSeverity.Error, lineNo,
-                                    $"Duplicate {drvIdent} peripheral address '{reference}' on '{el}' (already bound on '{existing.Element}' at line {existing.Line})."));
-                            }
-                            else
-                            {
-                                seenRefs[key] = (el, lineNo);
-                            }
+                            diagnostics.Add(new DplDiagnostic("OA-DPL-008", DplDiagnosticSeverity.Warning, lineNo,
+                                $"{drvIdent} peripheral address on '{el}' is missing a valid '_address.._datatype' transformation code (e.g. 1001/1002 for S7PLUS, 750 for OPCUA)."));
+                        }
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(reference))
+                    {
+                        string key = $"{drvIdent}:{reference}";
+                        if (seenRefs.TryGetValue(key, out var existing))
+                        {
+                            diagnostics.Add(new DplDiagnostic("OA-DPL-004", DplDiagnosticSeverity.Error, lineNo,
+                                $"Duplicate {drvIdent} peripheral address '{reference}' on '{el}' (already bound on '{existing.Element}' at line {existing.Line})."));
+                        }
+                        else
+                        {
+                            seenRefs[key] = (el, lineNo);
                         }
                     }
                     break;
                 }
                 case "AlertValue":
                 {
-                    if (cols.Length >= 10)
+                    string el = GetCol(cols, colMap, "ElementName", 1);
+                    if (string.IsNullOrEmpty(el))
+                        break;
+
+                    int detailNr = ParseInt(GetCol(cols, colMap, "DetailNr", 3));
+                    int alertType = ParseInt(GetCol(cols, colMap, "_alert_hdl.._type", 4));
+                    string alertClass = Unquote(GetCol(cols, colMap, "_alert_hdl.._class", 10));
+
+                    // OA-DPL-009: Catch invalid config-name alert class (_alert_class.._alert instead of _AlertClass DP like alert./warning.)
+                    if (alertClass.StartsWith("_alert_class..", StringComparison.OrdinalIgnoreCase))
                     {
-                        string el = cols[1].Trim();
-                        int detailNr = ParseInt(cols[3]);
-                        int alertType = ParseInt(cols[4]);
-                        if (detailNr == 0)
+                        diagnostics.Add(new DplDiagnostic("OA-DPL-009", DplDiagnosticSeverity.Error, lineNo,
+                            $"Alert class '{alertClass}' on '{el}' uses a config name instead of an _AlertClass datapoint name (expected e.g. 'warning.', 'alert.', or 'danger.')."));
+                    }
+
+                    if (detailNr == 0)
+                    {
+                        if (alertType == WinCcOaConstants.DpConfigAlertBinarySignal) binaryAlertCount++;
+                        else if (alertType == WinCcOaConstants.DpConfigAlertNonBinarySignal) analogAlertCount++;
+                    }
+                    else if (alertType == WinCcOaConstants.AlertDetailRangeMinMax)
+                    {
+                        double? lower = ParseNullableDouble(GetCol(cols, colMap, "_alert_hdl.._l_limit", 5));
+                        double? upper = ParseNullableDouble(GetCol(cols, colMap, "_alert_hdl.._u_limit", 6));
+                        if (!analogLimits.TryGetValue(el, out var list))
                         {
-                            if (alertType == WinCcOaConstants.DpConfigAlertBinarySignal) binaryAlertCount++;
-                            else if (alertType == WinCcOaConstants.DpConfigAlertNonBinarySignal) analogAlertCount++;
+                            list = [];
+                            analogLimits[el] = list;
                         }
-                        else if (alertType == WinCcOaConstants.AlertDetailRangeMinMax)
-                        {
-                            double? lower = ParseNullableDouble(cols[5]);
-                            double? upper = ParseNullableDouble(cols[6]);
-                            if (!analogLimits.TryGetValue(el, out var list))
-                            {
-                                list = [];
-                                analogLimits[el] = list;
-                            }
-                            list.Add((detailNr, lower, upper, lineNo));
-                        }
+                        list.Add((detailNr, lower, upper, lineNo));
                     }
                     break;
                 }
                 case "ArchiveInfo":
                 {
-                    if (cols.Length >= 5 && ParseInt(cols[3]) == 0)
+                    string el = GetCol(cols, colMap, "ElementName", 1);
+                    if (!string.IsNullOrEmpty(el) && ParseInt(GetCol(cols, colMap, "DetailNr", 3)) == 0)
                         archiveCount++;
                     break;
                 }
@@ -330,7 +323,7 @@ public static partial class DplLinter
             if (trimmed.StartsWith('#') || trimmed.StartsWith("V ", StringComparison.Ordinal))
                 continue;
 
-            if (TryDetectSection(raw, trimmed, out string detected))
+            if (TryDetectSection(raw, trimmed, out string detected, out _))
             {
                 section = detected;
                 continue;
@@ -350,17 +343,70 @@ public static partial class DplLinter
         return (string.Join(lineEnding, lines), fixedCount);
     }
 
-    private static bool TryDetectSection(string raw, string trimmed, out string section)
+    private static bool TryDetectSection(string raw, string trimmed, out string section, out Dictionary<string, int> colMap)
     {
-        if (trimmed == "TypeName") { section = "TypeName"; return true; }
-        if (raw.StartsWith("DpName\tTypeName", StringComparison.Ordinal)) { section = "DpName"; return true; }
-        if (raw.StartsWith("ElementName\tAlias", StringComparison.Ordinal)) { section = "Common"; return true; }
-        if (raw.StartsWith("Manager/User\tElementName\tTypeName\t_distrib", StringComparison.Ordinal)) { section = "DistributionInfo"; return true; }
-        if (raw.StartsWith("Manager/User\tElementName\tTypeName\t_address", StringComparison.Ordinal)) { section = "PeriphAddrMain"; return true; }
-        if (raw.StartsWith("Manager/User\tElementName\tTypeName\tDetailNr\t_alert_hdl", StringComparison.Ordinal)) { section = "AlertValue"; return true; }
-        if (raw.StartsWith("Manager/User\tElementName\tTypeName\tDetailNr\t_archive", StringComparison.Ordinal)) { section = "ArchiveInfo"; return true; }
+        colMap = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+        if (trimmed == "TypeName")
+        {
+            section = "TypeName";
+            return true;
+        }
+
+        if (!raw.Contains('\t'))
+        {
+            section = string.Empty;
+            return false;
+        }
+
+        string[] headers = raw.Split('\t');
+        for (int i = 0; i < headers.Length; i++)
+        {
+            string key = headers[i].Trim();
+            if (!string.IsNullOrEmpty(key) && !colMap.ContainsKey(key))
+                colMap[key] = i;
+        }
+
+        if (colMap.ContainsKey("DpName") && colMap.ContainsKey("TypeName"))
+        {
+            section = "DpName";
+            return true;
+        }
+        if (colMap.ContainsKey("ElementName") && (colMap.ContainsKey("Alias") || colMap.ContainsKey("Comment") || colMap.ContainsKey("Unit") || colMap.ContainsKey("Format")))
+        {
+            section = "Common";
+            return true;
+        }
+        if (colMap.Keys.Any(k => k.StartsWith("_distrib..", StringComparison.OrdinalIgnoreCase)))
+        {
+            section = "DistributionInfo";
+            return true;
+        }
+        if (colMap.Keys.Any(k => k.StartsWith("_address..", StringComparison.OrdinalIgnoreCase)))
+        {
+            section = "PeriphAddrMain";
+            return true;
+        }
+        if (colMap.Keys.Any(k => k.StartsWith("_alert_hdl..", StringComparison.OrdinalIgnoreCase)))
+        {
+            section = "AlertValue";
+            return true;
+        }
+        if (colMap.Keys.Any(k => k.StartsWith("_archive..", StringComparison.OrdinalIgnoreCase)))
+        {
+            section = "ArchiveInfo";
+            return true;
+        }
+
+        colMap.Clear();
         section = string.Empty;
         return false;
+    }
+
+    private static string GetCol(string[] cols, Dictionary<string, int> colMap, string headerName, int fallbackIndex)
+    {
+        int idx = colMap.TryGetValue(headerName, out int mapped) ? mapped : fallbackIndex;
+        return idx >= 0 && idx < cols.Length ? cols[idx].Trim() : string.Empty;
     }
 
     private static string ReplaceMultiSpacesOutsideQuotesWithTabs(string line)

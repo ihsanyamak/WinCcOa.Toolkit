@@ -41,12 +41,14 @@ public static class RioPanelAndChecklistGenerator
         scopeLib.AppendLine();
         scopeLib.AppendLine("void openChannelTrend(string dpe)");
         scopeLib.AppendLine("{");
-        scopeLib.AppendLine("  ChildPanelOnCentral(\"vision/trend/trend.pnl\", \"Trend: \" + dpe, makeDynString(\"$dpe:\" + dpe));");
+        scopeLib.AppendLine("  string trendPnl = isDollarDefined(\"$trendPanel\") && getDollarValue(\"$trendPanel\") != \"\" ? getDollarValue(\"$trendPanel\") : \"vision/graphicalFrame/trend.pnl\";");
+        scopeLib.AppendLine("  ChildPanelOnCentral(trendPnl, \"Trend: \" + dpe, makeDynString(\"$dpe:\" + dpe));");
         scopeLib.AppendLine("}");
         scopeLib.AppendLine();
         scopeLib.AppendLine("void openStationAlarms(string filter)");
         scopeLib.AppendLine("{");
-        scopeLib.AppendLine("  ChildPanelOnCentral(\"vision/aes/AEScreen.pnl\", \"Alarms: \" + filter, makeDynString(\"$filter:\" + filter));");
+        scopeLib.AppendLine("  string alarmPnl = isDollarDefined(\"$alarmPanel\") && getDollarValue(\"$alarmPanel\") != \"\" ? getDollarValue(\"$alarmPanel\") : \"vision/aes/AEScreen.pnl\";");
+        scopeLib.AppendLine("  ChildPanelOnCentral(alarmPnl, \"Alarms: \" + filter, makeDynString(\"$filter:\" + filter));");
         scopeLib.AppendLine("}");
         scopeLib.AppendLine();
         scopeLib.AppendLine("void toggleDigitalOutput(string cmdDpe)");
@@ -192,13 +194,27 @@ public static class RioPanelAndChecklistGenerator
             new XAttribute("layerId", "0"),
             new XElement("properties",
                 new XElement("prop", new XAttribute("name", "serialId"), serialId),
+                new XElement("prop", new XAttribute("name", "Type"), string.Empty),
+                new XElement("prop", new XAttribute("name", "RefPoint"), $"{x} {y}"),
                 new XElement("prop", new XAttribute("name", "Enable"), "True"),
                 new XElement("prop", new XAttribute("name", "Visible"), "True"),
                 new XElement("prop", new XAttribute("name", "ForeColor"), foreCol),
                 new XElement("prop", new XAttribute("name", "BackColor"), backCol),
+                new XElement("prop", new XAttribute("name", "TabOrder"), serialId),
+                new XElement("prop", new XAttribute("name", "ToolTipText"),
+                    new XElement("prop", new XAttribute("name", "en_US.utf8"), string.Empty)),
+                new XElement("prop", new XAttribute("name", "layoutAlignment"), "AlignNone"),
+                new XElement("prop", new XAttribute("name", "snapMode"), "Point"),
+                new XElement("prop", new XAttribute("name", "DashBackColor"), "_Transparent"),
+                new XElement("prop", new XAttribute("name", "AntiAliased"), "False"),
+                new XElement("prop", new XAttribute("name", "LineType"), "[solid,oneColor,JoinBevel,CapButt,1]"),
+                new XElement("prop", new XAttribute("name", "BorderZoomable"), "False"),
+                new XElement("prop", new XAttribute("name", "FillType"), "[solid]"),
+                new XElement("prop", new XAttribute("name", "Geometry"), "1 0 0 1 0 0"),
+                new XElement("prop", new XAttribute("name", "BorderStyle"), "Normal"),
                 new XElement("prop", new XAttribute("name", "Location"), $"{x} {y}"),
                 new XElement("prop", new XAttribute("name", "Size"), $"{w} {h}"),
-                new XElement("prop", new XAttribute("name", "FillType"), "[solid]")));
+                new XElement("prop", new XAttribute("name", "Transformable"), "True")));
 
     private static XElement MakeEllipse(string name, int serialId, int cx, int cy, int rx, int ry, string backCol, string foreCol) =>
         new("shape",
@@ -207,14 +223,28 @@ public static class RioPanelAndChecklistGenerator
             new XAttribute("layerId", "0"),
             new XElement("properties",
                 new XElement("prop", new XAttribute("name", "serialId"), serialId),
+                new XElement("prop", new XAttribute("name", "Type"), string.Empty),
+                new XElement("prop", new XAttribute("name", "RefPoint"), $"{cx} {cy}"),
                 new XElement("prop", new XAttribute("name", "Enable"), "True"),
                 new XElement("prop", new XAttribute("name", "Visible"), "True"),
                 new XElement("prop", new XAttribute("name", "ForeColor"), foreCol),
                 new XElement("prop", new XAttribute("name", "BackColor"), backCol),
+                new XElement("prop", new XAttribute("name", "TabOrder"), serialId),
+                new XElement("prop", new XAttribute("name", "ToolTipText"),
+                    new XElement("prop", new XAttribute("name", "en_US.utf8"), string.Empty)),
+                new XElement("prop", new XAttribute("name", "layoutAlignment"), "AlignNone"),
+                new XElement("prop", new XAttribute("name", "snapMode"), "Point"),
+                new XElement("prop", new XAttribute("name", "DashBackColor"), "_Transparent"),
+                new XElement("prop", new XAttribute("name", "AntiAliased"), "True"),
+                new XElement("prop", new XAttribute("name", "LineType"), "[solid,oneColor,JoinBevel,CapButt,1]"),
+                new XElement("prop", new XAttribute("name", "BorderZoomable"), "False"),
+                new XElement("prop", new XAttribute("name", "FillType"), "[solid]"),
+                new XElement("prop", new XAttribute("name", "Geometry"), "1 0 0 1 0 0"),
+                new XElement("prop", new XAttribute("name", "BorderStyle"), "Normal"),
                 new XElement("prop", new XAttribute("name", "Center"), $"{cx} {cy}"),
-                new XElement("prop", new XAttribute("name", "XRadius"), rx),
-                new XElement("prop", new XAttribute("name", "YRadius"), ry),
-                new XElement("prop", new XAttribute("name", "FillType"), "[solid]")));
+                new XElement("prop", new XAttribute("name", "X-Radius"), rx),
+                new XElement("prop", new XAttribute("name", "Y-Radius"), ry),
+                new XElement("prop", new XAttribute("name", "Transformable"), "True")));
 
     private static XElement MakeText(string name, int serialId, int x, int y, string text, string foreCol, int ptSize, bool bold) =>
         new("shape",
@@ -223,13 +253,29 @@ public static class RioPanelAndChecklistGenerator
             new XAttribute("layerId", "0"),
             new XElement("properties",
                 new XElement("prop", new XAttribute("name", "serialId"), serialId),
+                new XElement("prop", new XAttribute("name", "Type"), string.Empty),
+                new XElement("prop", new XAttribute("name", "RefPoint"), $"{x} {y}"),
                 new XElement("prop", new XAttribute("name", "Enable"), "True"),
                 new XElement("prop", new XAttribute("name", "Visible"), "True"),
                 new XElement("prop", new XAttribute("name", "ForeColor"), foreCol),
+                new XElement("prop", new XAttribute("name", "BackColor"), "_Transparent"),
+                new XElement("prop", new XAttribute("name", "TabOrder"), serialId),
+                new XElement("prop", new XAttribute("name", "ToolTipText"),
+                    new XElement("prop", new XAttribute("name", "en_US.utf8"), string.Empty)),
+                new XElement("prop", new XAttribute("name", "layoutAlignment"), "AlignNone"),
+                new XElement("prop", new XAttribute("name", "snapMode"), "Point"),
+                new XElement("prop", new XAttribute("name", "DashBackColor"), "_Transparent"),
+                new XElement("prop", new XAttribute("name", "AntiAliased"), "True"),
+                new XElement("prop", new XAttribute("name", "LineType"), "[solid,oneColor,JoinBevel,CapButt,1]"),
+                new XElement("prop", new XAttribute("name", "BorderZoomable"), "False"),
+                new XElement("prop", new XAttribute("name", "FillType"), "[outline]"),
+                new XElement("prop", new XAttribute("name", "Geometry"), "1 0 0 1 0 0"),
                 new XElement("prop", new XAttribute("name", "Location"), $"{x} {y}"),
-                new XElement("prop", new XAttribute("name", "Font"), $"Arial,-1,{ptSize},5,{(bold ? 75 : 50)},0,0,0,0,0"),
+                new XElement("prop", new XAttribute("name", "Font"),
+                    new XElement("prop", new XAttribute("name", "en_US.utf8"), $"Arial,-1,{ptSize},5,{(bold ? 75 : 50)},0,0,0,0,0")),
                 new XElement("prop", new XAttribute("name", "Text"),
-                    new XElement("prop", new XAttribute("name", "en_US.utf8"), text))));
+                    new XElement("prop", new XAttribute("name", "en_US.utf8"), text)),
+                new XElement("prop", new XAttribute("name", "Transformable"), "True")));
 
     private static XElement MakeButton(string name, int serialId, int x, int y, int w, int h, string label, string clickedCtrl) =>
         new("shape",
@@ -238,10 +284,23 @@ public static class RioPanelAndChecklistGenerator
             new XAttribute("layerId", "0"),
             new XElement("properties",
                 new XElement("prop", new XAttribute("name", "serialId"), serialId),
+                new XElement("prop", new XAttribute("name", "Type"), string.Empty),
+                new XElement("prop", new XAttribute("name", "RefPoint"), $"{x} {y}"),
                 new XElement("prop", new XAttribute("name", "Enable"), "True"),
                 new XElement("prop", new XAttribute("name", "Visible"), "True"),
+                new XElement("prop", new XAttribute("name", "ForeColor"), "_ButtonText"),
+                new XElement("prop", new XAttribute("name", "BackColor"), "_Button"),
+                new XElement("prop", new XAttribute("name", "TabOrder"), serialId),
+                new XElement("prop", new XAttribute("name", "ToolTipText"),
+                    new XElement("prop", new XAttribute("name", "en_US.utf8"), string.Empty)),
+                new XElement("prop", new XAttribute("name", "layoutAlignment"), "AlignNone"),
+                new XElement("prop", new XAttribute("name", "snapMode"), "Point"),
+                new XElement("prop", new XAttribute("name", "Font"),
+                    new XElement("prop", new XAttribute("name", "en_US.utf8"), "Arial,-1,10,5,50,0,0,0,0,0")),
+                new XElement("prop", new XAttribute("name", "Geometry"), "1 0 0 1 0 0"),
                 new XElement("prop", new XAttribute("name", "Location"), $"{x} {y}"),
                 new XElement("prop", new XAttribute("name", "Size"), $"{w} {h}"),
+                new XElement("prop", new XAttribute("name", "BorderStyle"), "Normal"),
                 new XElement("prop", new XAttribute("name", "Text"),
                     new XElement("prop", new XAttribute("name", "en_US.utf8"), label))),
             new XElement("events",

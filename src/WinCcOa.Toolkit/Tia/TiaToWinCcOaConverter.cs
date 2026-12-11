@@ -16,8 +16,8 @@ public sealed class TiaConversionOptions
     public string PollOrSubscriptionGroup { get; set; } = "_S7PlusDefault";
     public string OpcUaNamespaceIndex { get; set; } = "3";
     public string DefaultArchiveClass { get; set; } = "_ValueArchive_3";
-    public string DefaultWarningClass { get; set; } = "_alert_class.._warning";
-    public string DefaultAlarmClass { get; set; } = "_alert_class.._alert";
+    public string DefaultWarningClass { get; set; } = WinCcOaConstants.DefaultWarningAlertClass;
+    public string DefaultAlarmClass { get; set; } = WinCcOaConstants.DefaultAlarmAlertClass;
     public string? SymbolicDbPrefix { get; set; }
 }
 
@@ -539,7 +539,8 @@ public static partial class TiaToWinCcOaConverter
             ConnectionName: options.ConnectionName,
             Reference: onlineRef,
             Direction: AddressDirection.InputSpont,
-            PollOrSubscriptionGroup: options.PollOrSubscriptionGroup));
+            PollOrSubscriptionGroup: options.PollOrSubscriptionGroup,
+            Datatype: WinCcOaConstants.ResolveAddressDatatype(options.Driver, "Bool")));
 
         model.BinaryAlerts.Add(new BinaryAlertConfig(
             DpePath: $"{stationDp}.Diag.ProfinetOnline",
@@ -609,7 +610,8 @@ public static partial class TiaToWinCcOaConverter
             ConnectionName: options.ConnectionName,
             Reference: driverRef,
             Direction: direction,
-            PollOrSubscriptionGroup: options.PollOrSubscriptionGroup));
+            PollOrSubscriptionGroup: options.PollOrSubscriptionGroup,
+            Datatype: WinCcOaConstants.ResolveAddressDatatype(options.Driver, plcType)));
 
         if (!isAi && !isAq && binAlarmOnTrue)
         {

@@ -38,6 +38,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private string _opcUaNamespaceIndex = "3";
     [ObservableProperty] private string _symbolicDbPrefix = string.Empty;
     [ObservableProperty] private string _defaultArchiveClass = "_ValueArchive_3";
+    [ObservableProperty] private string _defaultWarningClass = WinCcOaConstants.DefaultWarningAlertClass;
+    [ObservableProperty] private string _defaultAlarmClass = WinCcOaConstants.DefaultAlarmAlertClass;
 
     public IReadOnlyList<PlcDriverKind> DriverKinds { get; } = [PlcDriverKind.S7Plus, PlcDriverKind.OpcUa];
     public IReadOnlyList<string> ModuleTypePresets { get; } =
@@ -124,7 +126,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
             : PollOrSubscriptionGroup.Trim(),
         OpcUaNamespaceIndex = string.IsNullOrWhiteSpace(OpcUaNamespaceIndex) ? "3" : OpcUaNamespaceIndex.Trim(),
         SymbolicDbPrefix = string.IsNullOrWhiteSpace(SymbolicDbPrefix) ? null : SymbolicDbPrefix.Trim(),
-        DefaultArchiveClass = string.IsNullOrWhiteSpace(DefaultArchiveClass) ? "_ValueArchive_3" : DefaultArchiveClass.Trim()
+        DefaultArchiveClass = string.IsNullOrWhiteSpace(DefaultArchiveClass) ? "_ValueArchive_3" : DefaultArchiveClass.Trim(),
+        DefaultWarningClass = string.IsNullOrWhiteSpace(DefaultWarningClass) ? WinCcOaConstants.DefaultWarningAlertClass : DefaultWarningClass.Trim(),
+        DefaultAlarmClass = string.IsNullOrWhiteSpace(DefaultAlarmClass) ? WinCcOaConstants.DefaultAlarmAlertClass : DefaultAlarmClass.Trim()
     };
 
     // --- Settings change hooks ---
@@ -136,6 +140,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
     partial void OnOpcUaNamespaceIndexChanged(string value) => RebuildAll();
     partial void OnSymbolicDbPrefixChanged(string value) => RebuildAll();
     partial void OnDefaultArchiveClassChanged(string value) => RebuildAll();
+    partial void OnDefaultWarningClassChanged(string value) => RebuildAll();
+    partial void OnDefaultAlarmClassChanged(string value) => RebuildAll();
 
     partial void OnSelectedDriverChanged(PlcDriverKind value)
     {
@@ -434,7 +440,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             ASCII (1)/0	RIO_01_AI.Meas.Value	DPT_ET200SP_AI	1	4	90	50	1	0	0	"_alert_class.._alert"	LT:1 LANG:10001 "Inverted"	1
             """;
         RunLinter();
-        StatusMessage = "Loaded sample broken .dpl to demonstrate OA-DPL-001..007 checks.";
+        StatusMessage = "Loaded sample broken .dpl to demonstrate OA-DPL-001..009 checks.";
     }
 
     [RelayCommand]
@@ -679,9 +685,16 @@ public sealed partial class MainWindowViewModel : ObservableObject
         sb.AppendLine("   • Field FAT/SAT Loop-Check:");
         sb.AppendLine("     Open commissioning_checklist.csv in Excel (or commissioning_checklist.md in Git).");
         sb.AppendLine();
+        sb.AppendLine("   • Prerequisites inside target WinCC OA project before import:");
+        sb.AppendLine($"     - Connection DP '{opts.ConnectionName}' (S7Plus or OPC UA server) must exist.");
+        sb.AppendLine($"     - Alert classes '{opts.DefaultWarningClass}' & '{opts.DefaultAlarmClass}' (_AlertClass DPs) and archive class '{opts.DefaultArchiveClass}' must match your project.");
+        sb.AppendLine("     - Peripheral transformation codes (_address.._datatype: S7Plus 1001..1015, OPC UA 750) are emitted automatically.");
+        sb.AppendLine("     - Tip: Export 1 sample DP via WCCOAascii -out on your target WinCC OA version to verify column order before bulk import.");
+        sb.AppendLine();
         sb.AppendLine("4. VALIDATE EXISTING .dpl FILES BEFORE IMPORT (TAB 4)");
         sb.AppendLine("   • Drop any WinCC OA .dpl file to catch space-vs-TAB bugs (WCCOAascii Error -14),");
-        sb.AppendLine("     undefined DPTs, duplicate DPs/addresses, missing _distrib bindings, and inverted alarm limits.");
+        sb.AppendLine("     undefined DPTs, duplicate DPs/addresses, missing _distrib/_datatype bindings,");
+        sb.AppendLine("     invalid _alert_class..* names, and inverted alarm limits.");
         sb.AppendLine("   • Use 'Fix Space Delimiters' to repair OA-DPL-001 lines automatically.");
 
         UsageGuideText = sb.ToString();
